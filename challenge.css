@@ -1,0 +1,250 @@
+.st-challenge-root {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.st-challenge-root[hidden],
+.st-challenge [hidden] {
+  display: none !important;
+}
+
+.st-challenge {
+  --st-ink: #57341f;
+  --st-rim: #a67845;
+  --st-paper: #f9e9c9;
+  --st-green: #456037;
+  --st-brush: var(--display, "Song Challenge Brush", KaiTi, STKaiti, "Kaiti SC", SimSun, serif);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100dvh;
+  min-height: min(100dvh, 570px);
+  position: relative;
+  border: 2px solid #704b32;
+  box-shadow: inset 0 0 0 2px #fbdfa6, inset 0 0 0 3px #a67950;
+  background:
+    repeating-linear-gradient(119deg, #d2a45b12 0 .5px, transparent 1px 4px),
+    linear-gradient(135deg, #faecd0, #f7dfb1 58%, #f7e5c5);
+  color: var(--st-ink);
+  font: 600 14px/1.4 var(--reading, "Songti SC", SimSun, serif);
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.st-challenge button,
+.st-challenge select {
+  color: inherit;
+  font: inherit;
+}
+
+.st-challenge button { cursor: pointer; }
+.st-challenge button:disabled { cursor: default; }
+.st-challenge button:focus-visible,
+.st-challenge select:focus-visible {
+  outline: 2px solid #ba8a43;
+  outline-offset: 2px;
+}
+
+.st-challenge-hud {
+  display: grid;
+  grid-template-columns: 1fr 1.08fr 1fr;
+  gap: 6px;
+  align-items: center;
+  flex: 0 0 49px;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  border-bottom: 1px solid #91633b;
+}
+
+.st-challenge-hud > * {
+  min-width: 0;
+  min-height: 38px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--st-rim);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #f4cc86;
+  background: #f8e8c9db;
+}
+
+.st-challenge-term { font-family: var(--st-brush); font-size: 22px; line-height: 1; }
+.st-challenge-count { font-size: 14px; gap: 4px; }
+.st-challenge-count strong { font-size: 23px; font-variant-numeric: tabular-nums; }
+.st-challenge .st-challenge-pause {
+  color: #fff3d8;
+  background: var(--st-green);
+  font-size: 14px;
+}
+.st-challenge-pause:disabled { opacity: .63; }
+
+.st-challenge-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #b9c9c5;
+}
+.st-challenge-field {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  background: #bccbc8;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.st-challenge-field canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
+.st-challenge-ink,
+.st-challenge-verse {
+  position: absolute;
+  top: 23%;
+  color: #496555;
+  pointer-events: none;
+  user-select: none;
+  writing-mode: vertical-rl;
+  text-shadow: 0 1px #fff2db40;
+}
+.st-challenge-ink {
+  right: 8%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: .82;
+  font: 400 clamp(29px, 11vw, 47px)/1 var(--st-brush);
+}
+.st-challenge-ink b {
+  border-radius: 49% 44% 48% 43%;
+  border: 1px solid #c47a66;
+  box-shadow: inset 0 0 0 1px #e8ae93;
+  padding: 4px 3px;
+  background: #c36e60;
+  color: #f8e4c9;
+  font: 400 9px/1 var(--st-brush);
+}
+.st-challenge-verse {
+  left: 12%;
+  opacity: .78;
+  font: 400 clamp(17px, 6vw, 29px)/1.05 "Song Challenge Verse", var(--st-brush);
+  letter-spacing: .16em;
+}
+
+.st-challenge-modal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 12px;
+  box-sizing: border-box;
+  background: #37473d55;
+}
+.st-challenge-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  width: min(100%, 306px);
+  box-sizing: border-box;
+  padding: 17px 16px 14px;
+  border: 2px solid #855d3f;
+  outline: 1px solid #ebc68b;
+  outline-offset: -4px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(120deg, #d8a87913 0 .5px, transparent 1px 3px),
+    linear-gradient(135deg, #fff0d0, #f6e0b9 80%, #f9e7c7);
+  box-shadow: 0 7px 20px #3a2c2760;
+  color: var(--st-ink);
+  text-align: center;
+}
+.st-challenge-card h2 {
+  margin: 0 0 1px;
+  color: #613a20;
+  font: 400 29px/1.13 var(--display, "Songti SC", SimSun, serif);
+  letter-spacing: .13em;
+}
+.st-challenge-card p { margin: 0; }
+
+.st-challenge-records {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 13px;
+  padding: 5px 0;
+  border-bottom: 1px solid #bf925b9e;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.st-challenge-records b { color: #794723; font-variant-numeric: tabular-nums; }
+
+.st-challenge-setup label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+.st-challenge-setup select {
+  width: 100%;
+  min-height: 38px;
+  padding: 4px 5px;
+  border: 1px solid #9b744f;
+  border-radius: 2px;
+  background: #fdf1d9;
+  font-family: inherit;
+  font-size: 16px;
+}
+.st-challenge-no-attempts { color: #88523e; font-size: 13px; }
+
+.st-challenge .st-challenge-primary,
+.st-challenge-footer button {
+  font-family: var(--display, "Songti SC", SimSun, serif);
+  border: 1px solid #927640;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #c2a465;
+  background: var(--st-green);
+  color: #fff3dc;
+  min-height: 38px;
+  padding: 4px 7px;
+}
+.st-challenge .st-challenge-primary:disabled,
+.st-challenge-footer button:disabled { opacity: .54; }
+.st-challenge .st-challenge-link {
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 1px solid #b790624f;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #f6dec273;
+  background: #f7e2bf9e;
+}
+.st-challenge-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.st-challenge-result-height strong { font: 700 46px/1 var(--reading, "Songti SC", SimSun, serif); }
+.st-challenge-result-cause { font-size: 13px; }
+
+.st-challenge-footer {
+  display: flex;
+  flex: 0 0 44px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 10px;
+  box-sizing: border-box;
+  border-top: 1px solid #91633b;
+}
+.st-challenge-footer span { font-size: 12px; }
+.st-challenge-footer button { min-width: 70px; min-height: 33px; flex-shrink: 0; }
+
+@media (max-height: 565px) {
+  .st-challenge-card { gap: 6px; padding: 12px 13px; }
+  .st-challenge-card h2 { font-size: 24px; }
+}

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#3c5528">
+  <meta name="description" content="宋城营造，选地、搭建和经营一座宋代水城。">
+  <title>宋城营造</title>
+  <!-- GAME_STYLES -->
+</head>
+<body>
+  <main id="song-game">
+    <section id="home-screen" class="screen home-screen" aria-label="宋城营造首页">
+      <h1 class="sr-only">宋城营造</h1>
+      <button type="button" class="home-settings" id="home-settings" aria-label="设置">⚙</button>
+      <nav class="home-actions" aria-label="游戏模式">
+        <button type="button" class="game-button game-button--green" id="enter-city">开始营造</button>
+        <button type="button" class="game-button game-button--green" id="enter-challenge">挑战模式</button>
+      </nav>
+    </section>
+    <section id="city-screen" class="screen city-screen" aria-label="城市营造" hidden>
+      <div class="city-hud" aria-label="城市经营数据">
+        <div class="stat"><span class="stat-icon coin" aria-hidden="true"></span><span>钱 <b id="city-cash">500</b></span></div>
+        <div class="stat"><span class="stat-icon person" aria-hidden="true"></span><span>人口 <b id="city-pop">0</b></span></div>
+        <div class="stat income"><span class="stat-icon coins" aria-hidden="true"></span><span>收益 <b id="city-income">+0</b><small>/分钟</small></span></div>
+        <button id="city-settings" class="gear" type="button" aria-label="设置">⚙</button>
+      </div>
+      <div class="city-stage">
+        <canvas id="city-map" aria-label="可双指缩放的城镇地图" tabindex="0"></canvas>
+        <div id="placement-bar" class="map-note" hidden>
+          <span id="placement-note"></span><button id="cancel-placement" type="button" class="text-button">取消</button>
+        </div>
+        <button type="button" id="resume-city-build" class="map-note map-note--pending" hidden>继续施工</button>
+        <div id="city-toast" class="city-toast" role="status" hidden></div>
+      </div>
+      <nav class="city-nav" aria-label="城市操作">
+        <button type="button" class="game-button game-button--green" id="city-expand">扩地</button>
+        <button type="button" class="game-button game-button--green nav-primary" id="city-build">搭建</button>
+        <button type="button" class="game-button game-button--green" id="city-medals">成就</button>
+      </nav>
+    </section>
+    <section id="build-screen" class="screen build-screen" aria-label="建筑搭建" hidden>
+      <header class="build-head">
+        <button type="button" class="game-button" id="leave-build">返回</button>
+        <h2 id="build-title">搭建</h2>
+      </header>
+      <div class="build-stats" aria-label="搭建进度">
+        <span>已搭 <b id="build-progress">0/0</b></span>
+        <span>精度 <b id="build-accuracy">0%</b></span>
+        <span>失误 <b id="build-misses">0/3</b></span>
+      </div>
+      <div class="build-stage">
+        <button class="release-area" type="button" id="release-piece" aria-label="释放当前拼片"><canvas id="build-board" aria-hidden="true"></canvas></button>
+        <div class="build-prompt" id="build-prompt">对准目标，点击释放</div>
+        <p class="build-feedback" id="build-feedback" role="status" aria-atomic="true"></p>
+      </div>
+    </section>
+    <section id="challenge-screen" class="screen challenge-host" aria-label="挑战模式" hidden></section>
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden>
+      <section class="game-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+        <header class="drawer-head">
+          <h2 id="drawer-title"></h2>
+          <button type="button" id="close-drawer" class="close-button" aria-label="关闭">×</button>
+        </header>
+        <div id="drawer-body" class="drawer-body"></div>
+      </section>
+    </div>
+  </main>
+  <!-- GAME_SCRIPTS -->
+</body>
+</html>
