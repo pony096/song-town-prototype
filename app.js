@@ -3,6 +3,7 @@
   const byId = id => document.getElementById(id);
   const game = byId('song-game');
   const assets = window.songPrototypeAssets;
+  const music = window.SongTownMusic;
   const screens = Object.fromEntries(['home', 'city', 'build', 'challenge'].map(name => [name, byId(`${name}-screen`)]));
   const drawer = byId('drawer-backdrop');
   const drawerBody = byId('drawer-body');
@@ -15,15 +16,16 @@
     商业: ['produce', 'snack', 'food', 'rice', 'goods', 'shophouse', 'cloth', 'tea', 'medicine', 'books', 'inn', 'tavern'],
     设施: ['pavilion', 'stage', 'boat', 'cart', 'wood', 'arch'],
   };
-  const milestones = [
-    { amount: 50, name: '初开市集' },
-    { amount: 100, name: '街巷渐兴' },
-    { amount: 250, name: '商贾云集' },
-    { amount: 500, name: '小试牛刀' },
-    { amount: 1000, name: '日进斗金' },
-    { amount: 2000, name: '百业兴旺' },
-    { amount: 5000, name: '一城繁华' },
-  ];
+  for (const group of ['商业', '设施']) groupTypes[group].sort((a, b) => core.catalog[a].cost - core.catalog[b].cost);
+  const milestones = window.SongTownAchievements.milestones;
+  const achievementNotice = window.SongTownAchievements.createNotice({root:game});
+  const fontsReady = Promise.all([
+    document.fonts.load('16px "DaMengXiuKai"'),
+    document.fonts.load('16px "QingNiaoHuaGuangJianFangSong"'),
+    document.fonts.load('16px "Song Town Calligraphy"'),
+    document.fonts.load('16px "Song Town Reading"'),
+    document.fonts.load('16px "Song Challenge Verse"'),
+  ]).catch(() => {});
   const saveKey = 'song-town-achievements-v1';
   function stored(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -120,7 +122,7 @@
     byId('city-pop').textContent = currency(city.population);
     byId('city-income').textContent = `+${currency(city.income)}`;
     byId('resume-city-build').hidden = !core.state.pending || placing;
-    byId('enter-city').textContent = core.state.savedAt ? '继续营造' : '开始营造';
+    byId('enter-city').textContent = core.state.started ? '继续营造' : '开始营造';
   }
 
   function redraw() {
@@ -132,6 +134,8 @@
     if (page === 'challenge' && name !== 'challenge') challenge?.hide();
     closeDrawer(false);
     page = name;
+    achievementNotice.setActive(name === 'city' || name === 'build');
+    music.setScene(name);
     for (const [id, screen] of Object.entries(screens)) screen.hidden = id !== name;
     updateCity();
     if (name === 'city') {
@@ -145,13 +149,13 @@
     const launch = byId('enter-city');
     try {
       launch.disabled = true;
-      await artReady;
+      await Promise.all([artReady, fontsReady]);
       show('city');
       if (!map) {
         const landscape = {...mapData.landscape, regionAt};
         const initialActive = new Set(core.summary().regions.filter(region => region.active).map(region => region.id));
-        const terrain = makeRiverTerrain(landscape, {activeRegions: initialActive});
-        const repaintTerrain = activeRegions => makeRiverTerrain(landscape, {canvas: terrain, activeRegions});
+        const terrain = makeRiverTerrain(landscape, {activeRegions: initialActive, deferPlanting:true, deferWater:true});
+        const repaintTerrain = activeRegions => makeRiverTerrain(landscape, {canvas: terrain, activeRegions, deferPlanting:true, deferWater:true});
         map = window.SongTownMap.create({canvas: byId('city-map'), plan: mapPlan, terrain, initialActive, repaintTerrain,
           art: mapData.art, people: mapData.people, fit: fitSongTownSprite, onTap: tapMap, banks: songTownProgressiveBanks});
       }
@@ -159,6 +163,7 @@
         map.focus(0);
         cityFocus = true;
       }
+      core.beginSession();
       redraw();
     } catch (error) {
       console.error(error);
@@ -226,16 +231,51 @@
     return uri;
   }
 
+  function catalogDetails(type) {
+    const entry = core.catalog[type];
+    const width = `${entry.w}×${entry.h} 格`;
+    const columns = [
+      ...(entry.population ? [{label:'人口', value:row => `+${currency(row.population)} 人`}] : []),
+      ...(entry.income ? [{label:'钱／分', value:row => `+${currency(row.income)}`}] : []),
+      ...(entry.populationInfluence ? [{label:'人口辐射', value:row => `+${currency(row.populationInfluence * 100)}%`}] : []),
+      ...(entry.influence ? [{label:'商业辐射', value:row => `+${currency(row.influence * 100)}%`}] : []),
+    ];
+    const qualities = core.qualityPreview(type);
+    const benefits = columns.length ? `<table class="quality-benefits"><caption class="sr-only">品质收益</caption>
+      <thead><tr><th scope="col">品质</th>${columns.map(column => `<th scope="col">${column.label}</th>`).join('')}</tr></thead>
+      <tbody>${qualities.map((row, index) => {
+        const next = qualities[index + 1];
+        const accuracy = index === 0 ? `&lt;${next.minAccuracy}%` : next ? `${row.minAccuracy}%～&lt;${next.minAccuracy}%` : `≥${row.minAccuracy}%`;
+        return `<tr data-quality="${row.quality}"><th scope="row">${row.quality}<small>${accuracy}</small></th>${columns.map(column => `<td>${column.value(row)}</td>`).join('')}</tr>`;
+      }).join('')}</tbody></table>` : '<p>连通两岸城区。</p>';
+    return `<p class="catalog-heading"><strong>${entry.label}</strong><span>${entry.kind === 'bridge' ? '预设桥位' : width}</span></p>
+      ${benefits}${buildingEffect(type)}`;
+  }
+
+  function catalogPlaceLabel() {
+    return entryOf().kind === 'bridge' ? '查看桥位' : anchor ? '确认选址' : '地图选址';
+  }
+
+  function selectCatalogType(type) {
+    chosen = type;
+    const scroll = drawerBody.scrollTop;
+    for (const card of drawerBody.querySelectorAll('.catalog-card')) {
+      card.setAttribute('aria-pressed', String(card.dataset.action === `pick-${type}`));
+    }
+    const details = drawerBody.querySelector('.catalog-details');
+    // Preserve both the scroll offset and the existing document height when a
+    // shorter description replaces a longer one. The clicked card stays put.
+    details.style.minHeight = `${details.offsetHeight}px`;
+    details.innerHTML = catalogDetails(type);
+    details.style.minHeight = `${details.offsetHeight}px`;
+    drawerBody.querySelector('[data-action="place"]').textContent = catalogPlaceLabel();
+    drawerBody.scrollTop = scroll;
+  }
+
   function openCatalog(initial = null) {
     if (core.state.pending) return show('build');
     anchor = initial;
     if (!chosen || !groupTypes[tab].includes(chosen)) chosen = groupTypes[tab][0];
-    const entry = entryOf();
-    const width = `${entry.w}×${entry.h} 格`;
-    const rate = entry.income ? `普通品质 +${entry.income} 钱／分钟。` : '';
-    const pop = entry.population ? `普通品质 +${entry.population} 人。` : '';
-    const requirement = entry.minPopulation ? `本区需 ${entry.minPopulation} 人。` : '';
-    const free = core.canStartFree(chosen);
     const keys = groupTypes[tab];
     const tabs = Object.keys(groupTypes);
     const actions = Object.fromEntries(tabs.map((kind, index) => [`tab-${index}`, () => {
@@ -243,20 +283,20 @@
       chosen = groupTypes[tab][0];
       openCatalog(anchor);
     }]));
-    keys.forEach(type => { actions[`pick-${type}`] = () => { chosen = type; openCatalog(anchor); }; });
+    keys.forEach(type => { actions[`pick-${type}`] = () => selectCatalogType(type); });
     actions.place = () => {
+      const entry = entryOf();
       if (entry.kind === 'bridge') return openExpansion(chosen);
       if (anchor) return confirmPlacement(anchor);
       showPlacement();
     };
     const typeCards = keys.map(type => {
       const info = core.catalog[type];
-      return `<button type="button" class="catalog-card" data-action="pick-${type}" aria-pressed="${type === chosen}"><b>${info.label}</b><img alt="" src="${thumbnail(type)}"><span>${core.canStartFree(type) ? '首次可免费' : `${info.cost} 钱`}</span></button>`;
+      return `<button type="button" class="catalog-card" data-action="pick-${type}" aria-pressed="${type === chosen}"><b>${info.label}</b><img alt="" src="${thumbnail(type)}"><span>${core.canStartFree(type) ? '首次免费' : `${info.cost} 钱`}</span></button>`;
     }).join('');
     panel('选择建筑', `<div class="tabs">${tabs.map((kind, index) => button(`tab-${index}`, kind, {primary: kind === tab})).join('')}</div>
-      <div class="catalog-grid">${typeCards}</div><div class="catalog-details"><p><strong>${entry.label}</strong> · ${entry.kind === 'bridge' ? '预设桥位' : width}</p>
-      <p>${free ? '可使用本城一次免费开工机会。' : `开工 ${entry.cost} 钱。`}${pop}${rate}${requirement}</p></div>
-      <div class="action-row">${button('place', entry.kind === 'bridge' ? '查看桥位' : anchor ? '确认选址' : '在地图选址', {primary:true})}</div>`, actions);
+      <div class="catalog-grid">${typeCards}</div><div class="catalog-details">${catalogDetails(chosen)}</div>
+      <div class="action-row">${button('place', catalogPlaceLabel(), {primary:true})}</div>`, actions);
   }
 
   function confirmPlacement(at) {
@@ -320,10 +360,11 @@
   function openBuilding(site) {
     const entry = core.catalog[site.type];
     const upgrade = site.quality === '精品' && entry.upgrade;
+    const upgradeSite = upgrade ? core.canUpgrade(site.id) : null;
     const upgradeCost = upgrade ? core.catalog[entry.upgrade].cost - entry.cost : 0;
     panel(entry.label, `<p>${site.quality} · 占地 ${site.w}×${site.h} 格</p>
-      ${upgrade ? `<p>可升为${core.catalog[entry.upgrade].label}，补 ${upgradeCost} 钱。</p>` : ''}
-      <div class="action-row">${button('remove', '拆除')}${button('move', '移动建筑')}${upgrade ? button('upgrade', '原址加层', {primary:true}) : ''}</div>`, {
+      ${buildingEffect(site.type, site.quality)}${upgrade ? `<p>可升为${core.catalog[entry.upgrade].label}，补 ${upgradeCost} 钱，占地 ${core.catalog[entry.upgrade].w}×${core.catalog[entry.upgrade].h} 格。</p>${!upgradeSite.ok ? `<p class="warning">${upgradeSite.error}</p>` : ''}` : ''}
+      <div class="action-row">${button('remove', '拆除')}${button('move', '移动建筑')}${upgrade ? button('upgrade', '原址加层', {primary:true, disabled:!upgradeSite.ok}) : ''}</div>`, {
       remove: () => confirmRemoval(site),
       move: () => { movingSite = site; chosen = site.type; showPlacement(); },
       upgrade: () => run(core.startUpgrade(site.id), () => show('build')),
@@ -370,13 +411,12 @@
     const crossing = mapPlan.bridges[inbound];
     const bridge = core.state.bridges[inbound];
     const canBuy = Boolean(bridge && current.active[crossing?.from]);
-    const area = mapPlan.plots.filter(p => p.region === id).reduce((sum,p) => sum + p.w * p.h, 0);
     const stateLabel = region.active ? '已连通' : region.owned ? '已购入 · 待恢复连通' : '未解锁';
-    panel(region.name, `<p>${stateLabel} · ${area} 格可建</p>
+    panel(region.name, `<p>${stateLabel}</p>
       ${region.owned ? `<p>本区人口 ${region.population} · 收益 +${currency(region.income)}／分钟</p>` : `<p>建通桥梁后可购地。地价 ${region.price} 钱。</p>
         <p class="${region.qualified ? 'ok' : 'warning'}">${region.qualified ? '收入资格已达成' : `全城收益需达 ${region.incomeTarget} 钱／分钟并持续 ${region.qualificationSeconds} 秒。`}</p>`}
       <div class="action-row">${button('show', '查看位置')}
-      ${inbound >= 0 && !region.active ? button('bridge', `查看 ${inbound + 1} 号桥`) : ''}
+      ${inbound >= 0 && !region.active ? button('bridge', '查看桥梁') : ''}
       ${!region.owned && canBuy ? button('buy', '购买土地', {primary:true}) : ''}</div>`, {
       show: () => { closeDrawer(); map.focus(id); redraw(); },
       bridge: () => openBridge(inbound, preferred),
@@ -395,18 +435,32 @@
 
   function openAchievements() {
     const income = core.summary().income;
-    panel('成就', `<p>当前收益 +${currency(income)} 钱／分钟</p><div class="entry-list">${milestones.map(({amount, name}) =>
-      `<div class="achievement"${awards.has(amount) ? ' aria-current="true"' : ''}><div><b>${name}</b><small>${currency(amount)} 钱／分钟</small></div><small>${awards.has(amount) ? '已达成' : '持续达标 10 秒'}</small></div>`).join('')}</div>`);
+    panel('成就', `<p>当前收益 +${currency(income)} 钱／分钟</p><div class="entry-list">${milestones.map(({amount, name, icon}) =>
+      `<div class="achievement" data-milestone="${amount}"${awards.has(amount) ? ' aria-current="true"' : ''}>${window.SongTownAchievements.icon(icon)}<div class="achievement-copy"><b>${name}</b><small>${currency(amount)} 钱／分钟</small></div><small class="achievement-status">${awards.has(amount) ? '已达成' : ''}</small></div>`).join('')}</div>`);
+  }
+
+  function buildingEffect(type, quality = null) {
+    const entry = core.catalog[type];
+    const radius = mapPlan.influenceRadius ?? 5;
+    if (entry.populationInfluence) {
+      const effect = quality ? core.qualityPreview(type).find(row => row.quality === quality) : null;
+      return `<div class="building-effect"><b>人口辐射</b><p>同区 ${radius} 格内住宅及商住楼${effect ? `人口 +${currency(effect.populationInfluence * 100)}%` : '人口增加'}。</p></div>`;
+    }
+    if (entry.influence) {
+      const effect = quality ? core.qualityPreview(type).find(row => row.quality === quality) : null;
+      return `<div class="building-effect"><b>商业辐射</b><p>营业时，同区 ${radius} 格内其他商铺${effect ? `收益 +${currency(effect.influence * 100)}%` : '收益增加'}。</p><small>不作用于茶坊、酒楼和戏台。同类取最高，异类可叠加。</small></div>`;
+    }
+    return '';
   }
 
   function settings() {
-    panel('设置', `<div class="action-row">${page === 'city' ? button('home', '返回首页', {primary:true}) : ''}${button('reset', '重新开始营造')}</div>`, {
-      home: () => { endPlacement(); show('home'); },
-      reset: () => panel('重新开始营造', '<p>确认后会清空这台设备上的城市存档。</p><div class="action-row">' +
-        button('back', '取消') + button('confirm', '确认重新开始', {primary:true}) + '</div>', {
+    panel('设置', `<div class="settings-actions"><button type="button" class="game-button music-option${music.enabled ? ' game-button--green' : ''}" role="switch" aria-label="音乐" aria-checked="${music.enabled}" data-action="music"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 22V8l13-3v14M13 12l13-3"/><ellipse cx="8.5" cy="23" rx="4.5" ry="3"/><ellipse cx="21.5" cy="20" rx="4.5" ry="3"/><path class="music-slash" d="M4 4l24 24"/></svg></button>${button('reset', '重开营造')}</div>`, {
+      music: () => music.toggle(),
+      reset: () => panel('重开营造', '<p>确认后会清空这台设备上的城市存档。</p><div class="action-row">' +
+        button('back', '取消') + button('confirm', '确认重开', {primary:true}) + '</div>', {
         back: settings,
         confirm: () => {
-          core.reset(); awards.clear(); awardSeconds.clear(); persist(saveKey, []);
+          core.reset(); awards.clear(); awardSeconds.clear(); persist(saveKey, []); achievementNotice.clear();
           endPlacement(); cityFocus = false; show('home');
         },
       }),
@@ -424,8 +478,8 @@
   const SWING_LENGTH = 5.8;
   const SWING_ANGLE = .26;
   const SWING_PERIOD = 3400;
-  const GRADE_MS = 400;
-  const SNAP_MS = 180;
+  const GRADE_MS = 480;
+  const SNAP_MS = 150;
   const boardLayouts = Object.keys(core.catalog).map(type => core.blueprintFor(type));
   const maxBlueprintWidth = Math.max(...boardLayouts.map(layout => layout.cols));
   const maxBlueprintHeight = Math.max(...boardLayouts.map(layout => layout.rows));
@@ -472,10 +526,20 @@
     delete buildFeedback.dataset.grade;
   }
 
-  function paintBoardPiece(cell, center, y, side, angle = 0) {
+  function paintBoardPiece(cell, center, y, side, angle = 0, carrier = 0) {
     brush.save();
     brush.translate(center, y);
     if (angle) brush.rotate(angle);
+    if (carrier > 0) {
+      brush.save();
+      brush.globalAlpha *= carrier;
+      brush.fillStyle = '#dfb782';
+      brush.fillRect(-side / 2, 0, side, side);
+      brush.strokeStyle = '#79522e';
+      brush.lineWidth = 1.2;
+      brush.strokeRect(-side / 2 + .6, .6, side - 1.2, side - 1.2);
+      brush.restore();
+    }
     if (blueprintSheet && cell.rect) {
       brush.drawImage(blueprintSheet, ...cell.rect, -side / 2, 0, side, side);
     } else {
@@ -492,7 +556,8 @@
     if (page !== 'build') return;
     const elapsed = drawer.hidden && !document.hidden ? Math.max(0, Math.min(now - boardAt, 80)) : 0;
     boardAt = now;
-    if (impact && now >= impact.scoreUntil) {
+    if (impact && elapsed > 0) impact.age += elapsed;
+    if (impact && impact.age >= GRADE_MS) {
       const { after } = impact;
       clearImpact();
       after?.();
@@ -504,7 +569,8 @@
         falling = null;
         resolveLanding(flight, now);
       }
-    } else swingTime += elapsed;
+    }
+    swingTime += elapsed;
     const project = core.state.pending || landed;
     const width = board.clientWidth;
     const height = board.clientHeight;
@@ -524,6 +590,9 @@
     const top = bottom - layout.rows * side;
     const centerOf = cell => left + (cell.x + .5) * side;
     const topOf = cell => top + cell.y * side;
+    const beamY = Math.round(height * .06);
+    const beamLeft = Math.round(width * .07);
+    const beamWidth = width - 2 * beamLeft;
     const grid = side / 2;
     brush.strokeStyle = '#a9784922';
     brush.lineWidth = 1;
@@ -532,7 +601,7 @@
     for (let y = top % grid; y < height; y += grid) { brush.moveTo(0, y); brush.lineTo(width, y); }
     brush.stroke();
     const target = !project.failed && layout.cells[project.placed];
-    const repair = impact?.accepted && impact.snapMs > 0 && now - impact.at < impact.snapMs;
+    const repair = impact?.accepted && impact.snapMs > 0 && impact.age < impact.snapMs;
     for (const cell of layout.existing) paintBoardPiece(cell, centerOf(cell), topOf(cell), side);
     layout.cells.forEach((cell, index) => {
       const center = centerOf(cell);
@@ -549,40 +618,66 @@
 
     if (impact && (repair || !impact.accepted)) {
       const cell = layout.cells[impact.index];
-      const age = now - impact.at;
-      const snap = repair ? age / impact.snapMs : 0;
+      const age = impact.age;
+      const snap = repair ? 1 - (1 - age / impact.snapMs) ** 3 : 0;
       if (!impact.accepted) brush.globalAlpha = .85 * (1 - age / GRADE_MS);
-      paintBoardPiece(cell, centerOf(cell) + impact.offset * side * (1 - snap), topOf(cell), side);
+      paintBoardPiece(cell, centerOf(cell) + impact.offset * side * (1 - snap),
+        topOf(cell) + (impact.accepted ? 0 : (age / GRADE_MS) ** 2 * side * 1.8), side,
+        impact.accepted ? 0 : impact.offset * .3 * age / GRADE_MS,
+        impact.accepted ? 1 - snap : 1);
       brush.globalAlpha = 1;
+    }
+    if (impact?.accepted && impact.age < 250 && !reducedMotion.matches) {
+      const cell = layout.cells[impact.index];
+      const progress = impact.age / 250;
+      brush.strokeStyle = `rgba(115,144,70,${.65 * (1-progress)})`;
+      brush.lineWidth = 2;
+      brush.beginPath();
+      brush.ellipse(centerOf(cell), topOf(cell) + side, side * (.4 + progress), side * (.08 + progress * .2), 0, 0, Math.PI*2);
+      brush.stroke();
     }
 
     boardGraphic = null;
+    // The beam stays centered at the same height throughout the whole project.
+    // Only the pulley and cable follow the current blueprint cell.
+    brush.fillStyle = '#633c27';
+    brush.fillRect(beamLeft, beamY - 4, beamWidth, 8);
+    brush.fillStyle = '#d3a574';
+    brush.fillRect(beamLeft + 2, beamY - 2, beamWidth - 4, 2);
     if (target) {
       const center = centerOf(target);
       const y = topOf(target);
-      const beamY = y - (DROP_GAP + SWING_LENGTH) * side;
       const hangingY = y - DROP_GAP * side;
+      // A quiet landing marker shows the target without obscuring the artwork.
+      brush.fillStyle = '#577a3b22';
+      brush.fillRect(center - side * .3, y + side - 3, side * .6, 4);
+      brush.fillStyle = '#577a3b';
+      brush.fillRect(center - side * .05, y + side - 3, side * .1, 4);
       const period = SWING_PERIOD * (reducedMotion.matches ? 1.25 : 1);
       const phase = swingTime / period * 2 * Math.PI + swingSide * Math.PI / 2;
       const pose = falling ? null : window.SongTownMotion.pendulum(phase, SWING_LENGTH, SWING_ANGLE);
-      // The collar travels slightly to hold the release line level through the swing.
-      const lift = falling ? falling.lift : SWING_LENGTH - pose.y;
-      const pivotY = beamY + lift * side;
-      const beamHalf = Math.min(95, width / 3);
-      const beamLeft = Math.max(8, Math.min(width - 2 * beamHalf - 8, center - beamHalf));
-      brush.fillStyle = '#633c27';
-      brush.fillRect(beamLeft, beamY - 4, 2 * beamHalf, 8);
-      brush.fillStyle = '#d3a574';
-      brush.fillRect(beamLeft + 2, beamY - 2, 2 * beamHalf - 4, 2);
+      const pivotY = beamY + 5;
       brush.fillStyle = '#845537';
-      brush.fillRect(center - 3, beamY + 2, 6, 5 + lift * side);
+      brush.fillRect(center - 4, beamY - 3, 8, 11);
+      brush.fillStyle = '#d3a574';
+      brush.fillRect(center - 2, beamY - 1, 4, 3);
 
       if (falling) {
         const t = Math.min(1, falling.elapsed / falling.duration);
+        if (!reducedMotion.matches) {
+          for (const lag of [.09, .045]) {
+            const trail = Math.max(0, t - lag);
+            brush.globalAlpha = lag > .05 ? .07 : .13;
+            paintBoardPiece(target, center + falling.offset * side, hangingY + DROP_GAP * side * trail * trail, side,
+              falling.angle * (1 - trail) ** 2, 1);
+          }
+          brush.globalAlpha = 1;
+        }
+        // Release directly below the hook; score the same vertical path we draw.
         paintBoardPiece(target, center + falling.offset * side, hangingY + DROP_GAP * side * t * t, side,
-          falling.angle * Math.min(1, (1 - t) * 3));
+          falling.angle * (1 - t) ** 2, 1);
       } else {
-        const angle = reducedMotion.matches ? 0 : -pose.angle;
+        const angle = reducedMotion.matches ? 0 : -Math.atan2(pose.x * side, hangingY - pivotY);
         const x = center + pose.x * side;
         brush.strokeStyle = '#684e37';
         brush.lineWidth = 2;
@@ -590,8 +685,8 @@
         brush.moveTo(center, pivotY + 3);
         brush.lineTo(x, hangingY + 1);
         brush.stroke();
-        paintBoardPiece(target, x, hangingY, side, angle);
-        boardGraphic = { offset: pose.x, lift, angle };
+        paintBoardPiece(target, x, hangingY, side, angle, 1);
+        boardGraphic = { offset: pose.x, angle };
       }
     }
     boardFrame = requestAnimationFrame(drawBoard);
@@ -631,13 +726,19 @@
     const result = core.drop(flight.offset);
     if (!result.ok) return;
     buildFeedback.dataset.grade = result.grade;
-    buildFeedback.textContent = `${result.gradeLabel} · ${result.points > 0 ? '+' : ''}${result.points} 分`;
+    buildFeedback.textContent = {perfect:'Perfect',normal:'Great',pass:'Good',miss:'Miss'}[result.grade];
+    buildFeedback.getAnimations().forEach(animation => animation.cancel());
+    buildFeedback.animate(reducedMotion.matches ? [{opacity:1},{opacity:1},{opacity:0}] : [
+      {opacity:0, transform:'translate(-50%, -30%) scale(.9)'},
+      {opacity:1, transform:'translate(-50%, -50%) scale(1)', offset:.18},
+      {opacity:1, transform:'translate(-50%, -55%)', offset:.6},
+      {opacity:0, transform:'translate(-50%, -80%)'},
+    ], {duration:GRADE_MS, easing:'ease-out'});
     impact = {
       index: old.placed,
       offset: flight.offset,
       accepted: result.accepted,
-      at: now,
-      scoreUntil: now + GRADE_MS,
+      age: 0,
       snapMs: reducedMotion.matches ? 0 : SNAP_MS,
       after: null,
     };
@@ -675,7 +776,16 @@
   });
   byId('home-settings').addEventListener('click', settings);
   byId('city-settings').addEventListener('click', settings);
+  byId('build-settings').addEventListener('click', settings);
+  function updateMusicControls() {
+    for (const control of drawerBody.querySelectorAll('[data-action="music"]')) {
+      control.setAttribute('aria-checked', String(music.enabled));
+      control.classList.toggle('game-button--green', music.enabled);
+    }
+  }
+  document.addEventListener('song-music-change', updateMusicControls);
   byId('enter-city').addEventListener('click', enterCity);
+  byId('city-home').addEventListener('click', () => { endPlacement(); show('home'); });
   byId('city-build').addEventListener('click', () => { endPlacement(); openCatalog(); });
   byId('city-expand').addEventListener('click', () => openExpansion());
   byId('city-medals').addEventListener('click', openAchievements);
@@ -686,26 +796,47 @@
   byId('enter-challenge').addEventListener('click', () => {
     if (!window.SongTownChallenge) return;
     show('challenge');
-    challenge ??= window.SongTownChallenge.mount({root: screens.challenge, onBack: () => show('home')});
+    challenge ??= window.SongTownChallenge.mount({root: screens.challenge, onBack: () => show('home'), onSettings: settings,
+      onState: state => music.setPaused(state === 'pause')});
     challenge.show();
   });
 
   let previous = performance.now();
-  document.addEventListener('visibilitychange', () => { previous = performance.now(); });
-  setInterval(() => {
-    const now = performance.now();
-    const elapsed = Math.min(1.25, (now - previous) / 1000);
+  let incomeActive = !document.hidden;
+  function accrueIncome(now = performance.now()) {
+    const elapsed = (now - previous) / 1000;
     previous = now;
-    if (document.hidden || (page !== 'city' && page !== 'build')) return;
+    // Saved wall-clock time is never used for income. A long heartbeat gap
+    // also counts as suspension, even if the device missed visibility events.
+    if (!incomeActive || elapsed <= 0 || elapsed > 2) return;
     const {income} = core.tick(elapsed);
-    for (const {amount, name} of milestones) {
+    for (const milestone of milestones) {
+      const {amount} = milestone;
       if (awards.has(amount)) continue;
       const met = income >= amount ? (awardSeconds.get(amount) || 0) + elapsed : 0;
       awardSeconds.set(amount, met);
-      if (met >= 10) { awards.add(amount); persist(saveKey, [...awards]); if (page === 'city') toast(`成就达成 · ${name}`); }
+      if (met >= 10) {
+        awards.add(amount);
+        persist(saveKey, [...awards]);
+        const row = drawerBody.querySelector(`[data-milestone="${amount}"]`);
+        if (row) { row.setAttribute('aria-current', 'true'); row.querySelector('.achievement-status').textContent = '已达成'; }
+        achievementNotice.enqueue(milestone);
+      }
     }
     updateCity();
-  }, 500);
+  }
+  function setIncomeActive(active) {
+    const now = performance.now();
+    accrueIncome(now);
+    incomeActive = active;
+    previous = now;
+  }
+  document.addEventListener('visibilitychange', () => setIncomeActive(!document.hidden));
+  window.addEventListener('pagehide', () => setIncomeActive(false));
+  window.addEventListener('pageshow', () => setIncomeActive(!document.hidden));
+  document.addEventListener('freeze', () => setIncomeActive(false));
+  document.addEventListener('resume', () => setIncomeActive(!document.hidden));
+  setInterval(accrueIncome, 500);
   setInterval(() => {
     if (!document.hidden && page === 'city' && core.state.buildings.length && !reducedMotion.matches) map?.draw(core.state, placement);
   }, 125);

@@ -1,0 +1,22 @@
+# 宋城营造版本记录
+
+每个已上传版本都有固定标签、独立源码快照和可下载的离线试玩包。更新默认分支时继续保留历史。
+
+| 日期 | 版本 | 固定标签 | 试玩包与源码 |
+| --- | --- | --- | --- |
+| 2026-11-28 | 审核第十版 | `preview-v10-20261128` | [版本下载](https://github.com/pony096/song-town-prototype/releases/tag/preview-v10-20261128) · [更新说明](releases/preview-v10-20261128.md) |
+| 2026-11-28 归档 | 上传前 GitHub 原版 | `baseline-before-v10-20261128` | [原版下载](https://github.com/pony096/song-town-prototype/releases/tag/baseline-before-v10-20261128) · [原提交](https://github.com/pony096/song-town-prototype/commit/7f0f3bde65dee0b9f1258d5e0cf4fdfa0f3aa9e1) |
+
+上传前原版还保留在归档分支 `codex/archive-before-v10-20261128`；审核第十版保留在 `codex/release-v10-20261128`。
+
+## 下载曾经的版本
+
+1. 打开对应版本的 Release，下载 ZIP，解压后打开其中的 `index.html`。
+2. 需要完整工程时，在版本标签页选择下载源码 ZIP，或克隆仓库后切换到该标签。标签包括当时的源码、图集、音乐、字体、文档和构建结果。
+3. 需要将某个旧版恢复到默认分支时，让 Codex 从该标签创建新的恢复提交；保留已有提交与版本标签，方便再次找回其他版本。
+
+试玩存档保存在玩家自己的浏览器。版本归档保存游戏代码和素材，不包含个人浏览器存档。
+
+## 后续上传约定
+
+每次用户确认上传后先读取远端当前提交、保留前版快照，再为新版新增固定标签与 Release 下载包，补充本表。已有标签和历史下载包不覆盖、不删除；默认分支使用正常提交更新，不通过强推改写历史。

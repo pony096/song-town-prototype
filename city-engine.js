@@ -3,35 +3,38 @@
     Object.freeze({ label, w, h, cost, pieces, income, minPopulation, ...extra });
 
   const baseCatalog = Object.freeze({
-    house1: trade('一层民居', 2, 2, 100, 6, 0, 0, { population: 10, upgrade: 'house2' }),
-    house2: trade('两层民居', 2, 2, 260, 9, 0, 0, { population: 30, upgrade: 'house3' }),
-    house3: trade('三层民居', 2, 2, 600, 12, 0, 0, { population: 80 }),
-    shophouse: trade('临街商住楼', 3, 3, 400, 9, 15, 20, { population: 20 }),
-    inn: trade('客栈', 4, 4, 1000, 12, 75, 120),
-    tea: trade('茶坊', 3, 3, 800, 9, 54, 100, { influence: .10 }),
-    tavern: trade('酒楼', 4, 4, 1500, 12, 105, 180, { influence: .20 }),
-    food: trade('食店', 2, 2, 280, 6, 24, 30),
-    rice: trade('米铺', 2, 2, 320, 6, 27, 30),
-    cloth: trade('布帛铺', 2, 2, 500, 6, 39, 50),
-    medicine: trade('药铺', 2, 2, 600, 6, 45, 60),
-    books: trade('书铺', 2, 2, 700, 6, 51, 80),
-    goods: trade('杂货铺', 2, 2, 380, 6, 30, 40),
-    snack: trade('茶食摊', 1, 1, 120, 4, 12, 10),
-    produce: trade('果蔬摊', 2, 1, 80, 4, 9, 10),
-    pavilion: trade('凉亭', 2, 2, 150, 6, 0, 0, { populationInfluence: true }),
-    stage: trade('戏台', 4, 3, 1800, 12, 60, 250, { influence: .30 }),
-    boat: trade('货船', 2, 1, 650, 6, 48, 80, { kind: 'dock' }),
-    cart: trade('货车', 1, 1, 250, 4, 18, 30, { kind: 'road' }),
-    arch: trade('石拱桥', 2, 3, 300, 6, 0, 0, { kind: 'bridge' }),
-    wood: trade('木平桥', 3, 2, 300, 6, 0, 0, { kind: 'bridge' }),
+    house1: trade('一层民居', 2, 1, 90, 6, 0, 0, { population: 10, upgrade: 'house2' }),
+    house2: trade('两层民居', 2, 2, 235, 9, 0, 0, { population: 30, upgrade: 'house3' }),
+    house3: trade('三层民居', 2, 2, 540, 12, 0, 0, { population: 80 }),
+    shophouse: trade('商住楼', 3, 3, 360, 9, 15, 20, { population: 20 }),
+    inn: trade('客栈', 4, 4, 900, 12, 75, 120),
+    tea: trade('茶坊', 3, 3, 720, 9, 54, 100, { influence: .10 }),
+    tavern: trade('酒楼', 4, 4, 1350, 12, 105, 180, { influence: .20 }),
+    food: trade('食店', 2, 2, 250, 6, 24, 30),
+    rice: trade('米铺', 2, 2, 285, 6, 27, 30),
+    cloth: trade('布帛铺', 2, 2, 450, 6, 39, 50),
+    medicine: trade('药铺', 2, 2, 540, 6, 45, 60),
+    books: trade('书铺', 2, 2, 630, 6, 51, 80),
+    goods: trade('杂货铺', 2, 2, 340, 6, 30, 40),
+    snack: trade('茶食摊', 1, 1, 105, 4, 12, 10),
+    produce: trade('果蔬摊', 1, 1, 70, 4, 9, 10),
+    pavilion: trade('凉亭', 2, 2, 135, 6, 0, 0, { populationInfluence: true }),
+    stage: trade('戏台', 4, 3, 1620, 12, 60, 250, { influence: .30 }),
+    boat: trade('货船', 2, 1, 585, 6, 48, 80, { kind: 'dock' }),
+    cart: trade('货车', 1, 1, 225, 4, 18, 30, { kind: 'road' }),
+    arch: trade('石拱桥', 2, 3, 270, 6, 0, 0, { kind: 'bridge' }),
+    wood: trade('木平桥', 3, 2, 270, 6, 0, 0, { kind: 'bridge' }),
   });
 
   const qualityScale = {
-    普通: { population: 1, income: 1, pavilion: .10 },
-    精良: { population: 1.5, income: 1.15, pavilion: .15 },
-    精品: { population: 2, income: 1.30, pavilion: .20 },
+    普通: { minAccuracy: 0, population: 1, income: 1, pavilion: .10 },
+    精良: { minAccuracy: 80, population: 1.5, income: 1.15, pavilion: .15 },
+    精品: { minAccuracy: 95, population: 2, income: 1.30, pavilion: .20 },
   };
-  const defaultLandPrices = [0, 600, 1500, 3000, 6000];
+  const ECONOMY_VERSION = 2;
+  const FOOTPRINT_VERSION = 3;
+  const START_CASH = 600;
+  const defaultLandPrices = [0, 540, 1350, 2700, 5400];
   const defaultIncomeTargets = [0, 60, 150, 300, 600];
   const freeStarterTypes = new Set(['house1', 'produce', 'pavilion']);
   const EPSILON = .000001;
@@ -125,6 +128,17 @@
       return layouts[type]?.[kind === 'upgrade' ? 'upgrade' : 'full'];
     }
 
+    function qualityPreview(type) {
+      const entry = catalog[type];
+      return Object.entries(qualityScale).map(([quality, scale]) => ({
+        quality, minAccuracy: scale.minAccuracy,
+        population: Math.floor((entry.population || 0) * scale.population + EPSILON),
+        income: entry.income * scale.income,
+        populationInfluence: entry.populationInfluence ? scale.pavilion : 0,
+        influence: (entry.influence || 0) * scale.income,
+      }));
+    }
+
     const { regionAt, docks } = mapMetadata(plan);
     const influenceRadius = plan.influenceRadius ?? 5;
     const landPrices = plan.landPrices ?? defaultLandPrices;
@@ -137,7 +151,9 @@
     const regionCount = plan.regions.length;
     const initialQualification = incomeTargets.map((target, id) => id === 0 || target === 0);
     const emptyState = () => ({
-      cash: 500,
+      cash: START_CASH,
+      economyVersion: ECONOMY_VERSION,
+      footprintVersion: FOOTPRINT_VERSION,
       buildings: [],
       bridges: plan.bridges.map(() => null),
       owned: plan.regions.map(region => region.id === 0),
@@ -147,8 +163,11 @@
       firstBuildUsed: false,
       nextId: 1,
       savedAt: null,
+      started: false,
     });
     const state = emptyState();
+    let migratedEconomy = false;
+    let migratedFootprints = false;
 
     function readSave() {
       try {
@@ -180,6 +199,17 @@
         const ids = state.buildings.concat(state.bridges.filter(Boolean)).map(site => Number(site.id) || 0);
         state.nextId = Math.max(1, Number(saved.nextId) || 0, ...ids.map(id => id + 1));
         state.savedAt = saved.savedAt ?? null;
+        state.started = saved.started ?? Boolean(saved.savedAt);
+        for (const site of [...state.buildings, ...(state.pending ? [state.pending] : [])]) {
+          if (!/^house[123]$/.test(site.type) && site.type !== 'produce') continue;
+          const {w, h} = catalog[site.type];
+          if (site.w !== w || site.h !== h) { site.w = w; site.h = h; migratedFootprints = true; }
+        }
+        if (saved.footprintVersion !== FOOTPRINT_VERSION) migratedFootprints = true;
+        if (!Number.isFinite(saved.economyVersion) || saved.economyVersion < ECONOMY_VERSION) {
+          state.cash += START_CASH - 500;
+          migratedEconomy = true;
+        }
       } catch {
         // A missing or unavailable browser save does not prevent local play.
       }
@@ -470,8 +500,8 @@
       project.failed = project.misses >= 3;
       const maximum = project.attempts * 10;
       project.accuracy = project.score / maximum * 100;
-      project.quality = project.score * 100 >= maximum * 95 ? '精品'
-        : project.score * 100 >= maximum * 80 ? '精良' : '普通';
+      project.quality = project.score * 100 >= maximum * qualityScale.精品.minAccuracy ? '精品'
+        : project.score * 100 >= maximum * qualityScale.精良.minAccuracy ? '精良' : '普通';
 
       const completed = project.placed >= project.total;
       const result = completed ? complete(project) : {};
@@ -504,7 +534,7 @@
       return { ok: true };
     }
 
-    function startUpgrade(id) {
+    function canUpgrade(id) {
       if (state.pending) return fail('请先结束当前施工。');
       const building = state.buildings.find(site => site.id === Number(id));
       const next = catalog[building?.type]?.upgrade;
@@ -513,10 +543,21 @@
       if (!activeRegions()[building.region]) return fail('城区恢复连通后才能升级。');
       const price = catalog[next].cost - catalog[building.type].cost;
       if (!fundsFor(price)) return fail(`升层需补差价 ${price} 钱。`);
-      const { x, y, w, h, region } = building;
-      return begin(next, { x, y, w, h, region },
-        { kind: 'upgrade', targetId: building.id,
-          price, paid: price, free: false });
+      const {w, h} = catalog[next];
+      const ys = h > building.h ? [building.y - (h - building.h), building.y] : [building.y];
+      for (const y of ys) {
+        const site = placementSite(next, {x:building.x, y, w, h}, activeRegions(), building.id);
+        if (site.ok) return {...site, next, price, building};
+      }
+      return fail('升层需要同一地块内相邻空地，不能覆盖其他建筑。');
+    }
+
+    function startUpgrade(id) {
+      const site = canUpgrade(id);
+      if (!site.ok) return site;
+      const {next, price, building, x, y, w, h, region} = site;
+      return begin(next, {x, y, w, h, region},
+        {kind:'upgrade', targetId:building.id, price, paid:price, free:false});
     }
 
     function remove(id) {
@@ -551,10 +592,15 @@
       return { ok: true, state };
     }
 
+    function beginSession() {
+      if (!state.started) { state.started = true; save(); }
+    }
+
     readSave();
+    if (migratedEconomy || migratedFootprints) save();
     updateQualifications(summary().income);
-    return { state, catalog, summary, blueprintFor, canStartFree, canPlace, start, startBridge, buyRegion, drop, continueBuild,
-      abandon, remove, startUpgrade, tick, reset, canMove, move, replaceBridge };
+    return { state, catalog, summary, blueprintFor, qualityPreview, canStartFree, canPlace, start, startBridge, buyRegion, drop, continueBuild,
+      abandon, remove, canUpgrade, startUpgrade, tick, reset, beginSession, canMove, move, replaceBridge };
   }
 
   window.SongTownCore = { create };

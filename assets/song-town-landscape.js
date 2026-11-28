@@ -1,4 +1,4 @@
-function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), activeRegions} = {}) {
+function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), activeRegions, deferPlanting = false, deferWater = false} = {}) {
   const tile = plan.phoneDistricts ? 56 : 64;
   const insets = {left: 2, top: 3, right: 2, bottom: 3};
   const minX = -insets.left;
@@ -10,7 +10,7 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
   canvas.width = spanX * tile;
   canvas.height = spanY * tile;
   canvas.worldInsets = insets;
-  const ctx = canvas.getContext('2d', {alpha: false});
+  const ctx = canvas.getContext('2d', {alpha: deferWater});
   ctx.translate(-minX * tile, -minY * tile);
   const inside = (x, y, rect) => x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
   const cache = new Map();
@@ -70,16 +70,33 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
   const mapPixels = [minX * tile, minY * tile, canvas.width, canvas.height];
   const aqua = makePattern('water', 1.72);
   const aquaGlints = makePattern('waterAlt', 1.39);
-  fill(aqua, ...mapPixels);
-  ctx.globalAlpha = .29;
-  fill(aquaGlints, ...mapPixels);
-  ctx.globalAlpha = 1;
-  const drift = ctx.createLinearGradient(-80, 0, 1410, 1830);
-  drift.addColorStop(0, '#02294837');
-  drift.addColorStop(.32, '#0c577c13');
-  drift.addColorStop(.64, '#78d7b92a');
-  drift.addColorStop(1, '#00465e22');
-  fill(drift, ...mapPixels);
+  // Share the river's world-space patterns with the viewport so zooming out
+  // reveals more of the same water instead of a solid letterbox color.
+  canvas.paintWater = (painter, {x, y, w, h}) => {
+    painter.save();
+    painter.scale(1 / tile, 1 / tile);
+    const bounds = [x * tile, y * tile, w * tile, h * tile];
+    painter.fillStyle = aqua;
+    painter.fillRect(...bounds);
+    painter.globalAlpha = .29;
+    painter.fillStyle = aquaGlints;
+    painter.fillRect(...bounds);
+    painter.globalAlpha = 1;
+    const drift = painter.createLinearGradient(-80, 0, 1410, 1830);
+    drift.addColorStop(0, '#02294837');
+    drift.addColorStop(.32, '#0c577c13');
+    drift.addColorStop(.64, '#78d7b92a');
+    drift.addColorStop(1, '#00465e22');
+    painter.fillStyle = drift;
+    painter.fillRect(...bounds);
+    painter.restore();
+  };
+  if (!deferWater) {
+    ctx.save();
+    ctx.scale(tile, tile);
+    canvas.paintWater(ctx, {x:minX, y:minY, w:spanX, h:spanY});
+    ctx.restore();
+  }
 
   const crossingAt = (x, y) => plan.bridges.some(bridge => inside(x, y, bridge));
   const hardEdge = (x, y) => [[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([dx, dy]) => {
@@ -211,7 +228,9 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
   ctx.restore();
   ctx.restore();
 
-  paintSongPlanting(ctx, plan, tile, {minX, minY, maxX, maxY}, kind, crossingAt, noise, activeRegions);
+  const plantingLayer = paintSongPlanting(ctx, plan, tile, {minX, minY, maxX, maxY}, kind, crossingAt, noise, activeRegions, deferPlanting);
+  canvas.foregroundPlantings = plantingLayer.items;
+  canvas.foregroundPlantMask = plantingLayer.mask;
   plan.paintWaterfront?.(ctx, plan, tile, noise);
   plan.cityScene?.drawWorld(ctx, tile);
   plan.expansionPreview?.paintLocked(ctx, plan, tile, coasts, plan.expansionPreview.openThrough);
@@ -238,9 +257,10 @@ function songGrayPlantAtlas(atlas) {
   return gray;
 }
 
-function paintSongPlanting(ctx, plan, tile, bounds, kind, crossingAt, noise, activeRegions) {
+function paintSongPlanting(ctx, plan, tile, bounds, kind, crossingAt, noise, activeRegions, deferPlanting = false) {
   const {minX, minY, maxX, maxY} = bounds;
   const plantings = [];
+  const foreground = [];
   const regionAt = (x, y) => plan.regionAt?.(Math.floor(x), Math.floor(y)) ?? -1;
   const add = (name, x, y, w, flip = false, shadow = 1, region = regionAt(x, y)) =>
     plantings.push({name, x, y, w, flip, shadow, region});
@@ -326,6 +346,8 @@ function paintSongPlanting(ctx, plan, tile, bounds, kind, crossingAt, noise, act
   for (const dock of plan.specialSlots.filter(slot => slot.face)) {
     forestMask.rect(dock.x * tile, dock.y * tile, dock.w * tile, dock.h * tile);
   }
+  const foregroundMask = deferPlanting ? new Path2D() : null;
+  if (foregroundMask) foregroundMask.addPath(forestMask, new DOMMatrix().scale(1 / tile));
   ctx.save();
   ctx.clip(forestMask, 'evenodd');
   ctx.imageSmoothingEnabled = true;
@@ -353,8 +375,14 @@ function paintSongPlanting(ctx, plan, tile, bounds, kind, crossingAt, noise, act
       ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
       ctx.restore();
     }
-    ctx.drawImage(atlas, sx, sy, sourceW, sourceH, -width / 2, -height, width, height);
+    if (deferPlanting) {
+      foreground.push({name, x, y, width:w, height:height / tile, flip, region,
+        image:atlas, rect:[sx, sy, sourceW, sourceH]});
+    } else {
+      ctx.drawImage(atlas, sx, sy, sourceW, sourceH, -width / 2, -height, width, height);
+    }
     ctx.restore();
   }
   ctx.restore();
+  return {items:foreground, mask:foregroundMask};
 }

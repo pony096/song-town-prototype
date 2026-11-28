@@ -554,8 +554,11 @@
     }
 
     function woodTile() {
-      const canvas = layer(32, 32);
+      // Draw this fixed design once at higher resolution. Rotated thin lines
+      // can then be filtered without changing which source pixels are selected.
+      const canvas = layer(128, 128);
       const ctx = canvas.getContext('2d');
+      ctx.scale(4, 4);
       const rectangles = [
         [0, 0, 32, 32, '#342315'], [2, 2, 28, 28, '#9a602e'], [3, 4, 26, 18, '#523321'],
         [5, 6, 22, 14, '#dfaf6d'], [7, 7, 18, 12, '#f0cf8e'], [10, 9, 12, 8, '#6c4228'],
@@ -1333,12 +1336,13 @@
       platform: Math.round(landscapeY(600)), verses: seasonalVerses.map(([line]) => line) };
   })();
   const STORAGE = 'song-town-challenge-v1';
+  const GUIDE_STORAGE = 'song-town-challenge-guide-v1';
   const ATTEMPTS = 300; // Temporary playtest limit. Restore to 5 after testing.
   const SEASON_MS = 60_000;
   const SEASON_BLEND_MS = 1500;
   const FALL_MS = 300;
-  const SETTLE_MS = 300;
-  const SHAKE_MS = 600;
+  const SETTLE_MS = 180;
+  const SHAKE_MS = 260;
   const EDGE = 32;
   const DROP_GAP = 10 * EDGE;
   const HIGHEST_RELEASE_Y = 155;
@@ -1356,6 +1360,7 @@
       '    <output class="st-challenge-term" aria-label="当前节气">立春</output>',
       '    <span class="st-challenge-count"><strong>0</strong> 层</span>',
       '    <button class="st-challenge-pause" type="button" data-challenge-action="pause">暂停</button>',
+      '    <button class="st-challenge-settings" type="button" data-challenge-action="settings" aria-label="设置">⚙</button>',
       '  </header>',
       '  <div class="st-challenge-stage">',
       '    <button type="button" class="st-challenge-field" data-challenge-action="drop" aria-label="落下木块">',
@@ -1363,18 +1368,20 @@
       '    </button>',
       '    <span class="st-challenge-ink" aria-hidden="true"><span></span><b>节气</b></span>',
       '    <span class="st-challenge-verse" aria-hidden="true"></span>',
+      '    <output class="st-challenge-feedback" role="status" aria-atomic="true"></output>',
+      '    <p class="st-challenge-guide" role="status" hidden>点击屏幕，方块落下</p>',
       '    <div class="st-challenge-modal">',
       '      <section class="st-challenge-card st-challenge-setup" aria-labelledby="st-challenge-title">',
-      '        <h2 id="st-challenge-title">节气叠楼</h2>',
-      '        <div class="st-challenge-records"><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span><span>最高 <b data-challenge-stat="best"></b> 层</span></div>',
+      '        <h2 id="st-challenge-title" class="st-challenge-best"><span>历史最高</span><strong><b data-challenge-stat="best">0</b><small>层</small></strong></h2>',
+      '        <div class="st-challenge-records"><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span></div>',
       '        <label><span>开局节气</span><select aria-label="开局节气"></select></label>',
       '        <p class="st-challenge-no-attempts" hidden>今日次数已用完</p>',
       '        <button class="st-challenge-primary" type="button" data-challenge-action="start">开始挑战</button>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" hidden>继续上次挑战</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" hidden>继续挑战</button>',
       '        <button class="st-challenge-link" type="button" data-challenge-action="back">返回</button>',
       '      </section>',
       '      <section class="st-challenge-card st-challenge-break" aria-label="挑战暂停" hidden>',
-      '        <h2>挑战已暂停</h2>',
+      '        <h2>挑战暂停</h2>',
       '        <p>当前层数 <b data-challenge-stat="height"></b></p>',
       '        <button class="st-challenge-primary" type="button" data-challenge-action="resume">继续挑战</button>',
       '        <div class="st-challenge-actions">',
@@ -1385,17 +1392,12 @@
       '      <section class="st-challenge-card st-challenge-result" aria-labelledby="st-challenge-result-title" hidden>',
       '        <h2 id="st-challenge-result-title">本局结算</h2>',
       '        <output class="st-challenge-result-height"><strong data-challenge-stat="result"></strong> 层</output>',
-      '        <p class="st-challenge-result-cause"></p>',
       '        <div class="st-challenge-records"><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span><span>最高 <b data-challenge-stat="best"></b> 层</span></div>',
       '        <button class="st-challenge-primary" type="button" data-challenge-action="again">再挑战</button>',
       '        <button class="st-challenge-link" type="button" data-challenge-action="back">返回</button>',
       '      </section>',
       '    </div>',
       '  </div>',
-      '  <footer class="st-challenge-footer">',
-      '    <span class="st-challenge-hint" aria-live="polite"></span>',
-      '    <button type="button" data-challenge-action="drop">落下</button>',
-      '  </footer>',
       '</section>',
     ].join('\n');
   }
@@ -1479,7 +1481,7 @@
   function landingFor(support, offset) {
     const moving = { x: support.x + offset, width: 1 };
     const overlaps = Math.abs(offset) < (support.width + moving.width) / 2;
-    return { moving, accepted: overlaps ? moving : null, offset, reason: overlaps ? '' : '木块未搭上支撑' };
+    return { moving, accepted: overlaps ? moving : null, offset };
   }
 
   function settleDuration(landing) {
@@ -1504,32 +1506,6 @@
     return t * t * (3 - 2 * t);
   }
 
-  function towerFlex(run, settling) {
-    const count = run?.pieces.length || 0;
-    if (count <= 1) return 0;
-    const height = count - 2 + settling;
-    const gain = Math.min(1, height / 9);
-    const unloading = settling < 1 ? Math.abs(run.landing.offset) * (1 - settling) : 0;
-    const stress = Math.max(0, run.stress - unloading);
-    let moment = 0;
-    let weight = 0;
-    for (let index = 0; index < count; index += 1) {
-      const massWeight = (index + 1) * (index === count - 1 ? settling : 1);
-      moment += run.pieces[index].x * massWeight;
-      weight += massWeight;
-    }
-    const meanLean = weight ? moment / weight : 0;
-    const bias = Math.tanh(meanLean * .85) * (2 + gain * 7) * Math.min(1, height);
-    const amplitude = Math.min(20, height * (.68 + stress * .38)) * (1 + gain * .15);
-    const time = run.swayTime / 1000;
-    const sway = amplitude * (.85 * Math.sin(time * (3.7 - gain)) + .15 * Math.sin(time * 5.8));
-    const age = run.impact ? (run.swayTime - run.impact.time) / 1000 : -1;
-    const bounce = age >= 0 && age < 2
-      ? 12 * Math.tanh(run.impact.offset * 1.4) * Math.sin(age * (10 - gain * 2)) * Math.exp(-age * 3.7) * Math.min(1, height)
-      : 0;
-    return Math.max(-29, Math.min(29, bias + sway + bounce));
-  }
-
   function towerLayout(run) {
     const pieces = run?.pieces || [];
     const phase = run?.phase;
@@ -1538,32 +1514,15 @@
     const focus = (count > 1 ? pieces[count - 1].x : 0) * settling
       + (count > 2 ? pieces[count - 2].x : 0) * (1 - settling);
     const floor = cameraFloor(count) * settling + cameraFloor(count - 1) * (1 - settling);
-    const supportY = floor - (count - 1 + settling) * EDGE;
-    const releaseY = Math.round(supportY - EDGE - DROP_GAP);
-    const flex = towerFlex(run, settling);
-    const span = Math.max(1, count - 1 + settling);
-    const bendAt = level => flex * Math.min(1, level / span) ** 1.65;
-    const foundationLeft = Math.round(WIDTH / 2 - focus * EDGE - FOUNDATION_EDGE / 2);
-    const blocks = [];
-    let previousLeft = foundationLeft;
-    let previousWidth = FOUNDATION_EDGE;
-    let previousX = FIRST_SUPPORT.x;
-    for (let index = 0; index < count; index += 1) {
-      const piece = pieces[index];
-      const offset = Math.round((piece.x - previousX) * EDGE);
-      const wantedLeft = previousLeft + (previousWidth - EDGE) / 2 + offset;
-      // Keep the actual joining surfaces in contact even at a one-pixel edge.
-      const bottom = Math.max(previousLeft - EDGE + 1, Math.min(previousLeft + previousWidth - 1, wantedLeft));
-      const top = bottom + Math.round(bendAt(index + 1)) - Math.round(bendAt(index));
-      const y = Math.round(floor - EDGE * (index + 1));
-      if (y < HEIGHT && y + EDGE > 0) blocks.push({ top, bottom, y });
-      previousLeft = top;
-      previousWidth = EDGE;
-      previousX = piece.x;
-    }
-    const centeredLeft = previousLeft + (previousWidth - EDGE) / 2;
+    const geometry = window.SongTownTowerMotion.layout(run, {
+      edge:EDGE, width:WIDTH, viewHeight:HEIGHT, foundationWidth:FOUNDATION_EDGE, floor, focus, settling,
+    });
+    const {blocks, foundationLeft, support, previousTop} = geometry;
+    const supportY = phase === 'settle' ? previousTop.y * (1 - settling) + support.y * settling : support.y;
+    const releaseY = supportY - EDGE - DROP_GAP;
+    const centeredLeft = support.x - EDGE / 2;
     const loadingOffset = phase === 'settle' ? run.landing.offset * EDGE * (1 - settling) : 0;
-    const rigLeft = centeredLeft - Math.round(bendAt(count)) - loadingOffset;
+    const rigLeft = WIDTH / 2 - focus * EDGE + (pieces.at(-1)?.x || 0) * EDGE - EDGE / 2 - loadingOffset;
     return { floor, foundationLeft, releaseY, blocks, centeredLeft, rigLeft };
   }
 
@@ -1579,14 +1538,15 @@
     const drawLoose = (left, y, angle, opacity = 1) => {
       ctx.save();
       ctx.globalAlpha = opacity;
-      ctx.translate(left + EDGE / 2, Math.round(y) + EDGE / 2);
+      ctx.translate(left + EDGE / 2, y + EDGE / 2);
       ctx.rotate(angle);
       ctx.drawImage(seasonal.blockArt, -EDGE / 2, -EDGE / 2, EDGE, EDGE);
       ctx.restore();
     };
 
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     box('#4f3224', 50, beamY, 200, 8);
     box('#bc8d64', 52, beamY + 2, 196, 2);
     box('#e1c5a1', 52, beamY + 3, 3, 3);
@@ -1598,14 +1558,11 @@
       box('#655649', foundationLeft + 20, floor + 3, 1, 7);
       box('#655649', foundationLeft + 42, floor + 3, 1, 7);
     }
-    for (const { top, bottom, y } of blocks) {
-      if (top === bottom) {
-        ctx.drawImage(seasonal.blockArt, top, y, EDGE, EDGE);
-        continue;
-      }
+    for (const {x, y, angle} of blocks) {
       ctx.save();
-      ctx.transform(1, 0, (bottom - top) / EDGE, 1, top, y);
-      ctx.drawImage(seasonal.blockArt, 0, 0, EDGE, EDGE);
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.drawImage(seasonal.blockArt, -EDGE / 2, -EDGE, EDGE, EDGE);
       ctx.restore();
     }
 
@@ -1618,11 +1575,11 @@
     // before the next release becomes available. Its swing never resets.
     const cycleTime = phase === 'fall' ? run.phaseTime
       : phase === 'settle' ? FALL_MS + run.phaseTime : FALL_MS + SETTLE_MS;
-    const lift = EDGE * smoothStep(cycleTime / 230) * (1 - smoothStep((cycleTime - 240) / 320));
+    const lift = EDGE * .65 * smoothStep(cycleTime / 170) * (1 - smoothStep((cycleTime - 180) / 240));
     const cable = CABLE_LENGTH - lift;
     const swing = run?.swing ?? -.44;
     const pendulum = window.SongTownMotion.pendulum(swing, cable, CABLE_ANGLE);
-    const left = Math.round(rigLeft + pendulum.x);
+    const left = rigLeft + pendulum.x;
     const carriedY = releaseY - lift;
     const pivotX = rigLeft + EDGE / 2;
     // The pulley offsets the vertical part of the arc to keep the drop height fixed.
@@ -1645,7 +1602,7 @@
     ctx.strokeStyle = '#ac9476';
     ctx.lineWidth = 1;
     ctx.stroke();
-    const opacity = smoothStep((cycleTime - 360) / 175);
+    const opacity = smoothStep((cycleTime - 270) / 150);
     if (opacity > 0) drawLoose(left, carriedY, angle, opacity);
 
     ctx.save();
@@ -1662,13 +1619,7 @@
     return null;
   }
 
-  function installFont(family, url) {
-    if (!url || !window.FontFace || !document.fonts) return;
-    const font = new FontFace(family, 'url(' + JSON.stringify(url) + ')', { display: 'swap' });
-    font.load().then(loaded => document.fonts.add(loaded)).catch(() => {});
-  }
-
-  function mount({ root, onBack }) {
+  function mount({ root, onBack, onSettings, onState }) {
     root.classList.add('st-challenge-root');
     root.innerHTML = html();
     const canvas = root.querySelector('canvas');
@@ -1676,11 +1627,9 @@
     const field = root.querySelector('.st-challenge-field');
     const selector = root.querySelector('select');
     const modal = root.querySelector('.st-challenge-modal');
-    const finishCause = root.querySelector('.st-challenge-result-cause');
     const setup = root.querySelector('.st-challenge-setup');
     const pause = root.querySelector('.st-challenge-break');
     const result = root.querySelector('.st-challenge-result');
-    const drops = [...root.querySelectorAll('[data-challenge-action="drop"]')];
     const setupStart = setup.querySelector('[data-challenge-action="start"]');
     const resumeButton = setup.querySelector('[data-challenge-action="resume"]');
     const pauseButton = root.querySelector('[data-challenge-action="pause"]');
@@ -1688,11 +1637,16 @@
     const currentHeight = root.querySelector('.st-challenge-count strong');
     const ink = root.querySelector('.st-challenge-ink span');
     const verse = root.querySelector('.st-challenge-verse');
-    const hint = root.querySelector('.st-challenge-hint');
+    const feedback = root.querySelector('.st-challenge-feedback');
+    const guide = root.querySelector('.st-challenge-guide');
+    let feedbackAnimation = null;
+    let guideTimer;
     const saved = savedChallenge();
     const history = saved.history;
     let best = saved.best;
     let run = saved.run;
+    let guidePending = !run && best === 0 && !Object.values(history).some(used => used > 0);
+    try { if (localStorage.getItem(GUIDE_STORAGE) === 'seen') guidePending = false; } catch {}
     let chosen = run?.start ?? 0;
     let screen = 'setup';
     let showing = false;
@@ -1706,8 +1660,6 @@
     let renderedDropPose = null;
 
     const assets = window.songPrototypeAssets || {};
-    installFont('Song Challenge Brush', assets.seasonFont);
-    installFont('Song Challenge Verse', assets.seasonVerseFont);
     seasonal.load(assets.seasonBackground || 'assets/solar-river-town.webp', () => {
       if (showing) draw();
     });
@@ -1753,6 +1705,9 @@
     }
 
     function updateControls() {
+      onState?.(screen);
+      if (screen !== 'play') clearFeedback();
+      if (screen !== 'play') hideGuide();
       modal.hidden = screen === 'play';
       setup.hidden = screen !== 'setup';
       pause.hidden = screen !== 'pause';
@@ -1774,20 +1729,62 @@
 
     function updatePlayControls() {
       const active = screen === 'play' && run?.phase === 'swing';
-      drops[1].disabled = !active;
-      drops[0].setAttribute('aria-disabled', String(!active));
-      let text = '最高纪录 ' + best + ' 层';
-      if (screen === 'play') {
-        if (run.phase === 'swing') text = run.pieces.length ? '木块与下层重叠即可落稳' : '将第一块木块落到石台上';
-        if (run.phase === 'fall') text = '木块下落中';
-        if (run.phase === 'settle') {
-          text = run.pieces.length > 1 && Math.abs(run.landing.offset) > .05 ? '木块落稳，塔身轻晃' : '稳稳落下';
-        }
+      field.disabled = !active;
+      field.setAttribute('aria-disabled', String(!active));
+    }
+
+    function hideGuide() {
+      clearTimeout(guideTimer);
+      guide.hidden = true;
+    }
+
+    function showGuide() {
+      if (!guidePending) return;
+      guidePending = false;
+      try { localStorage.setItem(GUIDE_STORAGE, 'seen'); } catch {}
+      guide.hidden = false;
+      guideTimer = setTimeout(hideGuide, 4000);
+    }
+
+    function clearFeedback() {
+      if (feedbackAnimation) {
+        feedbackAnimation.onfinish = null;
+        feedbackAnimation.cancel();
+        feedbackAnimation = null;
       }
-      if (hint.textContent !== text) hint.textContent = text;
+      feedback.textContent = '';
+    }
+
+    function showFeedback(offset, contactY) {
+      clearFeedback();
+      const error = Math.abs(offset);
+      const grade = error <= .05 ? 'Perfect' : error <= .15 ? 'Great' : error <= .3 ? 'Good' : 'Steady';
+      feedback.style.top = `${Math.min(78, (contactY - 46) / HEIGHT * 100)}%`;
+      feedback.dataset.grade = error <= .05 ? 'perfect' : 'good';
+      feedback.textContent = grade;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const animation = feedback.animate(reduced ? [{opacity:1},{opacity:1,offset:.7},{opacity:0}] : [
+        {opacity:0,transform:'translate3d(-50%,4px,0)'},
+        {opacity:1,transform:'translate3d(-50%,0,0)',offset:.15},
+        {opacity:1,transform:'translate3d(-50%,0,0)',offset:.65},
+        {opacity:0,transform:'translate3d(-50%,-6px,0)'},
+      ], {duration:360,easing:'ease-out',fill:'forwards'});
+      feedbackAnimation = animation;
+      animation.onfinish = () => { if (feedbackAnimation === animation) clearFeedback(); };
+    }
+
+    function resizeCanvas(bounds = canvas.getBoundingClientRect()) {
+      if (bounds.width <= 0 || bounds.height <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.max(WIDTH, Math.round(bounds.width * dpr));
+      const height = Math.max(HEIGHT, Math.round(bounds.height * dpr));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
     }
 
     function draw() {
+      ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+      ctx.imageSmoothingEnabled = false;
       const game = visibleRun();
       const elapsed = game?.elapsed ?? 0;
       const season = seasonAt(game?.start ?? chosen, elapsed);
@@ -1826,7 +1823,7 @@
       lastPaint = -Infinity;
     }
 
-    function settleGame(reason) {
+    function settleGame() {
       lastResult = run;
       resultHeight = run?.pieces.length || 0;
       best = Math.max(best, resultHeight);
@@ -1834,7 +1831,6 @@
       screen = 'result';
       stopClock();
       persist();
-      finishCause.textContent = reason;
       updateControls();
       draw();
     }
@@ -1850,7 +1846,9 @@
     function advance(milliseconds) {
       run.elapsed += milliseconds;
       const height = run.pieces.length;
-      const speed = Math.min(4.9, FULL_TURN / 3.4 + height * .047 + Math.max(0, height - 22) * .026);
+      // Keep the opening pace for 50 levels, then add only 4% per 50 levels.
+      // The cap keeps even very tall towers within a playable 2.43 s cycle.
+      const speed = FULL_TURN / 3.4 * (1 + Math.min(10, Math.floor(height / 50)) * .04);
       run.swing = (run.swing + milliseconds * speed / 1000) % FULL_TURN;
       if (run.phase === 'swing') {
         run.swayTime += milliseconds;
@@ -1861,15 +1859,16 @@
         run.swayTime += milliseconds - Math.max(0, run.phaseTime - FALL_MS);
         if (run.phaseTime < FALL_MS) return;
         const { releaseLeft, angle } = run.landing;
-        const { centeredLeft } = towerLayout(run);
+        const { centeredLeft, releaseY } = towerLayout(run);
         run.landing = { ...landingFor(supportOf(run), (releaseLeft - centeredLeft) / EDGE), releaseLeft, angle };
         if (!run.landing.accepted) {
-          settleGame(run.landing.reason);
+          settleGame();
           return;
         }
         run.pieces.push(run.landing.accepted);
         run.stress += Math.abs(run.landing.offset);
         run.impact = { time: run.swayTime, offset: run.landing.offset };
+        showFeedback(run.landing.offset, releaseY + DROP_GAP);
         best = Math.max(best, run.pieces.length);
         run.phase = 'settle';
         run.phaseTime -= FALL_MS;
@@ -1913,6 +1912,7 @@
       nextPiece();
       screen = 'play';
       updateControls();
+      showGuide();
       draw();
       startClock();
     }
@@ -1935,6 +1935,7 @@
 
     function drop() {
       if (screen !== 'play' || run.phase !== 'swing') return;
+      hideGuide();
       if (!renderedDropPose) draw();
       const { offset, left, angle, swing, swayTime } = renderedDropPose;
       run.landing = { ...landingFor(supportOf(run), offset), releaseLeft: left, angle };
@@ -1948,6 +1949,7 @@
     }
 
     function hide() {
+      clearFeedback();
       if (screen === 'play') pauseGame();
       showing = false;
       stopClock();
@@ -1957,6 +1959,7 @@
     function show() {
       root.hidden = false;
       showing = true;
+      resizeCanvas();
       screen = 'setup';
       refreshProgress();
       updateControls();
@@ -1973,7 +1976,8 @@
       if (action === 'drop') drop();
       if (action === 'resume') resumeGame();
       if (action === 'pause') screen === 'pause' ? resumeGame() : pauseGame();
-      if (action === 'retire' && screen === 'pause') settleGame('本局挑战已结束');
+      if (action === 'settings') { pauseGame(); onSettings?.(); }
+      if (action === 'retire' && screen === 'pause') settleGame();
       if (action === 'again') {
         screen = 'setup';
         updateControls();
@@ -1996,6 +2000,10 @@
       refreshProgress();
       updateControls();
     });
+    new ResizeObserver(entries => {
+      if (showing) { resizeCanvas(entries[0].contentRect); draw(); }
+    }).observe(canvas);
+    window.addEventListener('resize', () => { if (showing) { resizeCanvas(); draw(); } });
     window.addEventListener('pagehide', () => {
       if (run) persist();
     });

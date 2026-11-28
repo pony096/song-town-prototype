@@ -1,0 +1,47 @@
+{
+  "checks": [
+    "All 21 building income values match the slower third-version table exactly",
+    "Construction prices, footprints, population gates and aura rules match version 9",
+    "Starting cash remains 600",
+    "Loading an existing city preserves cash, quality, IDs and investments",
+    "The ordinary opening still fits its budget and now earns 42 rather than 50 per minute",
+    "One minute settles exactly the restored income",
+    "Quality previews automatically use the restored rates",
+    "Cart width and height increase by exactly 20 percent",
+    "The complete enlarged cart still fits inside its road cell",
+    "Other building sprite sizes remain unchanged",
+    "The foreground clock and no-offline-income handling remain unchanged"
+  ],
+  "cartBefore": {
+    "width": 0.8,
+    "height": 0.41379310344827586
+  },
+  "cartAfter": {
+    "width": 0.96,
+    "height": 0.49655172413793097,
+    "baseInset": 0.04
+  },
+  "cartPlace": {
+    "x": 10.02,
+    "y": 53.46344827586207,
+    "width": 0.96,
+    "height": 0.49655172413793097
+  },
+  "restoredIncome": {
+    "shophouse": 15,
+    "inn": 75,
+    "tea": 54,
+    "tavern": 105,
+    "food": 24,
+    "rice": 27,
+    "cloth": 39,
+    "medicine": 45,
+    "books": 51,
+    "goods": 30,
+    "snack": 12,
+    "produce": 9,
+    "stage": 60,
+    "boat": 48,
+    "cart": 18
+  }
+}

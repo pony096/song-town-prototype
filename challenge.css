@@ -14,7 +14,8 @@
   --st-rim: #a67845;
   --st-paper: #f9e9c9;
   --st-green: #456037;
-  --st-brush: var(--display, "Song Challenge Brush", KaiTi, STKaiti, "Kaiti SC", SimSun, serif);
+  --st-brush: var(--display);
+  --st-background-brush: "Song Town Calligraphy", "Song Town Reading", "Songti SC", STSong, SimSun, serif;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -39,7 +40,7 @@
   font: inherit;
 }
 
-.st-challenge button { cursor: pointer; }
+.st-challenge button { font-family:var(--display); cursor: pointer; }
 .st-challenge button:disabled { cursor: default; }
 .st-challenge button:focus-visible,
 .st-challenge select:focus-visible {
@@ -49,7 +50,7 @@
 
 .st-challenge-hud {
   display: grid;
-  grid-template-columns: 1fr 1.08fr 1fr;
+  grid-template-columns: 1fr 1.08fr .8fr 38px;
   gap: 6px;
   align-items: center;
   flex: 0 0 49px;
@@ -81,6 +82,10 @@
   font-size: 14px;
 }
 .st-challenge-pause:disabled { opacity: .63; }
+.st-challenge .st-challenge-settings { font-size:23px; padding:0; }
+.st-challenge-feedback { position:absolute; z-index:2; left:50%; min-width:118px; opacity:0; transform:translate3d(-50%,0,0); will-change:transform,opacity; backface-visibility:hidden; pointer-events:none; white-space:nowrap; text-align:center; padding:7px 13px; border:3px double #ad8b51; border-radius:4px; background:#fff1d6ee; color:#6d4b28; box-shadow:0 2px 6px #33463425; font:400 clamp(1.05rem,4.8cqi,1.35rem)/1.2 var(--reading); }
+.st-challenge-feedback:empty { visibility:hidden; }
+.st-challenge-feedback[data-grade="perfect"] { background:#edf4d9f5; color:#355c35; border-color:#739255; }
 
 .st-challenge-stage {
   flex: 1 1 auto;
@@ -103,7 +108,7 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.st-challenge-field canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.st-challenge-field canvas { display: block; width: 100%; height: 100%; image-rendering: auto; }
 
 .st-challenge-ink,
 .st-challenge-verse {
@@ -121,7 +126,7 @@
   align-items: center;
   gap: 6px;
   opacity: .82;
-  font: 400 clamp(29px, 11vw, 47px)/1 var(--st-brush);
+  font: 400 clamp(29px, 11vw, 47px)/1 var(--st-background-brush);
 }
 .st-challenge-ink b {
   border-radius: 49% 44% 48% 43%;
@@ -130,12 +135,12 @@
   padding: 4px 3px;
   background: #c36e60;
   color: #f8e4c9;
-  font: 400 9px/1 var(--st-brush);
+  font: 400 9px/1 var(--st-background-brush);
 }
 .st-challenge-verse {
   left: 12%;
   opacity: .78;
-  font: 400 clamp(17px, 6vw, 29px)/1.05 "Song Challenge Verse", var(--st-brush);
+  font: 400 clamp(17px, 6vw, 29px)/1.05 "Song Challenge Verse", var(--st-background-brush);
   letter-spacing: .16em;
 }
 
@@ -174,6 +179,10 @@
   letter-spacing: .13em;
 }
 .st-challenge-card p { margin: 0; }
+.st-challenge-card .st-challenge-best { display:grid; gap:6px; padding:4px 0 6px; letter-spacing:0; }
+.st-challenge-best > span { font:400 1rem/1.2 var(--reading); letter-spacing:.12em; color:#8b6c41; }
+.st-challenge-best > strong { display:flex; align-items:baseline; justify-content:center; gap:7px; font:400 48px/1.05 var(--reading); color:#62431e; }
+.st-challenge-best small { font:400 16px/1.1 var(--reading); }
 
 .st-challenge-records {
   display: flex;
@@ -206,8 +215,7 @@
 }
 .st-challenge-no-attempts { color: #88523e; font-size: 13px; }
 
-.st-challenge .st-challenge-primary,
-.st-challenge-footer button {
+.st-challenge .st-challenge-primary {
   font-family: var(--display, "Songti SC", SimSun, serif);
   border: 1px solid #927640;
   border-radius: 2px;
@@ -217,8 +225,7 @@
   min-height: 38px;
   padding: 4px 7px;
 }
-.st-challenge .st-challenge-primary:disabled,
-.st-challenge-footer button:disabled { opacity: .54; }
+.st-challenge .st-challenge-primary:disabled { opacity: .54; }
 .st-challenge .st-challenge-link {
   min-height: 34px;
   padding: 4px 6px;
@@ -229,20 +236,8 @@
 }
 .st-challenge-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .st-challenge-result-height strong { font: 700 46px/1 var(--reading, "Songti SC", SimSun, serif); }
-.st-challenge-result-cause { font-size: 13px; }
 
-.st-challenge-footer {
-  display: flex;
-  flex: 0 0 44px;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px 3px 10px;
-  box-sizing: border-box;
-  border-top: 1px solid #91633b;
-}
-.st-challenge-footer span { font-size: 12px; }
-.st-challenge-footer button { min-width: 70px; min-height: 33px; flex-shrink: 0; }
+.st-challenge-guide { position:absolute; z-index:2; bottom:9%; left:50%; transform:translateX(-50%); width:max-content; max-width:90%; padding:9px 16px; border:3px double #b28b51; border-radius:3px; color:#60452c; background:#fff1d6ed; box-shadow:0 2px 8px #33463422; font:400 clamp(.9rem,4cqi,1.1rem)/1.3 var(--reading); pointer-events:none; }
 
 @media (max-height: 565px) {
   .st-challenge-card { gap: 6px; padding: 12px 13px; }

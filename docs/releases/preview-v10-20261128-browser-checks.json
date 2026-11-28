@@ -1,0 +1,99 @@
+{
+  "checks": [
+    "An existing save opens without changing its balance",
+    "One foreground minute uses the restored 60-per-minute city total",
+    "Two background hours and foreground restoration grant no offline money",
+    "The actual map renderer uses the enlarged cart dimensions",
+    "food: catalog shows the restored ordinary income",
+    "produce: catalog shows the restored ordinary income",
+    "Reproduced version 9 restoring a visible card when its fade animation ends",
+    "The baseline repeatedly measures canvas layout during steady play",
+    "The updated card stays transparent at animation end instead of flashing back",
+    "Challenge grade feedback uses the shorter 360ms lifetime",
+    "Steady challenge rendering performs no repeated canvas layout reads",
+    "A stale animation finish cannot erase the replacement grade",
+    "Fifty rapid grade updates retain only the latest animation and word",
+    "Perfect, Great, Good and Steady keep a stable card width",
+    "At four-times CPU slowdown, the grade fades once and stays hidden with no flash-back",
+    "Pausing clears the current grade and its animation",
+    "Resuming does not replay an old grade",
+    "320px: canvas pixel density stays correct after resizing",
+    "390px: canvas pixel density stays correct after resizing",
+    "428px: canvas pixel density stays correct after resizing",
+    "Reduced-motion feedback remains stationary and also finishes transparent",
+    "Pause, animation cleanup and reload preserve the earned floor",
+    "No uncaught browser errors"
+  ],
+  "oldFinish": {
+    "opacity": 1,
+    "text": "Perfect",
+    "fill": "auto"
+  },
+  "newFinish": {
+    "opacity": 0,
+    "text": "Perfect",
+    "duration": 360,
+    "fill": "forwards"
+  },
+  "canvasLayoutReads": {
+    "before": 16,
+    "after": 0
+  },
+  "stress": {
+    "survivesOldFinish": true,
+    "maxAnimations": 1,
+    "uniqueWidths": [
+      118
+    ],
+    "finalText": "Great",
+    "lateSamples": [
+      {
+        "time": 402.90000009536743,
+        "opacity": 0
+      },
+      {
+        "time": 412,
+        "opacity": 0
+      },
+      {
+        "time": 431.60000014305115,
+        "opacity": 0
+      },
+      {
+        "time": 439.2999999523163,
+        "opacity": 0
+      },
+      {
+        "time": 465.2000000476837,
+        "opacity": 0
+      },
+      {
+        "time": 472,
+        "opacity": 0
+      },
+      {
+        "time": 505.5,
+        "opacity": 0
+      },
+      {
+        "time": 509.5,
+        "opacity": 0
+      },
+      {
+        "time": 532.7999999523163,
+        "opacity": 0
+      },
+      {
+        "time": 539.2999999523163,
+        "opacity": 0
+      },
+      {
+        "time": 564.7000000476837,
+        "opacity": 0
+      }
+    ],
+    "remainingAnimations": 0,
+    "textAfter": ""
+  },
+  "errors": []
+}

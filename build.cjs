@@ -25,20 +25,29 @@ const assets = {
   people: embed('song-town-people.webp','image/webp'),
   peopleRects: data('assets/song-town-people.json'),
   seasonBackground: embed('solar-river-town.webp','image/webp'),
-  seasonFont: embed('solar-brush.woff2','font/woff2'),
-  seasonVerseFont: embed('solar-running-script.woff2','font/woff2'),
+  music: {
+    home: embed('music/home.mp3', 'audio/mpeg'),
+    city: embed('music/city.mp3', 'audio/mpeg'),
+    build: embed('music/build.mp3', 'audio/mpeg'),
+    challenge: [1,2,3,4].map(index => embed(`music/challenge-${index}.mp3`, 'audio/mpeg')),
+  },
 };
-const palette = { 'home-art': 'home-river-gate', coin: 'hud-coin', person: 'hud-person', coins: 'hud-coins' };
+const palette = { 'home-art': 'home', coin: 'hud-coin', person: 'hud-person', coins: 'hud-coins' };
 const vars = Object.entries(palette).map(([key, name]) => `--${key}: url("${embed(`${name}.webp`,'image/webp')}");`).join('\n');
 const fontStyles = [
-  ['Song Town Reading', 'song-town-wenkai.woff2', 'song-town-wenkai-OFL.txt'],
+  ['QingNiaoHuaGuangJianFangSong', 'fonts/qingniao-fangsong.ttf'],
+  ['DaMengXiuKai', 'fonts/dameng-xiukai.ttf'],
+].map(([family, asset]) => `@font-face { font-family: '${family}'; src: url('${embed(asset, 'font/ttf')}') format('truetype'); font-style: normal; font-weight: 400; font-display: swap; }`).join('\n');
+const seasonalFontStyles = [
   ['Song Town Calligraphy', 'song-town-calligraphy.woff2', 'song-town-calligraphy-OFL.txt'],
-].map(([family, asset, license]) => `/*\n${text(`assets/${license}`)}\n*/\n@font-face { font-family: '${family}'; src: url('${embed(asset, 'font/woff2')}') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }`).join('\n');
-const style = `${fontStyles}\n:root {\n${vars}\n}\n${text('prototype.css')}\n${text('challenge.css')}`;
+  ['Song Town Reading', 'song-town-wenkai.woff2', 'song-town-wenkai-OFL.txt'],
+  ['Song Challenge Verse', 'solar-running-script.woff2', 'solar-running-script-OFL.txt'],
+].map(([family, asset, license]) => `/*\n${text(`assets/${license}`).replace(/[ \t]+$/gm, '')}\n*/\n@font-face { font-family: '${family}'; src: url('${embed(asset, 'font/woff2')}') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }`).join('\n');
+const style = `${fontStyles}\n${seasonalFontStyles}\n:root {\n${vars}\n}\n${text('prototype.css')}\n${text('challenge.css')}`;
 const modules = [
   'assets/song-town-progressive-plan.js', 'assets/song-town-shoreline.js', 'assets/song-town-landscape.js',
   'assets/song-town-waterfront.js', 'assets/song-town-grid-fit.js', 'city-engine.js', 'city-map.js',
-  'pendulum.js', 'challenge.js', 'app.js',
+  'pendulum.js', 'music.js', 'achievements.js', 'challenge-motion.js', 'challenge.js', 'app.js',
 ];
 const code = [`window.songPrototypeAssets = ${JSON.stringify(assets)};`, ...modules.map(name => `// ${name}\n${text(name)}`)]
   .join('\n;\n').replace(/<\/script/gi, '<\\/script');

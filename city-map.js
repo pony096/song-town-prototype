@@ -193,7 +193,7 @@
     const walkingLanes = [[3,18,54.05],[16.5,33,43.8],[2.8,9.65,30.8],[21,34.7,28.85],[6.5,32,15.4]];
     const citizenTypes = ['residentWoman','residentMan','girl','server','shopkeeperWoman','porter','medic','elderMan','fisherman','boy','scholar'];
 
-    function drawPeople(buildings) {
+    function drawPeople(buildings, scene) {
       if (!people) return;
       const counts = Array(plan.regions.length).fill(0);
       for (const site of buildings) {
@@ -215,11 +215,13 @@
           const height = src[3]*.0066;
           const width = src[2]*.0066;
           const foot = y + (i%2)*.21 + Math.sin(time*12+i)*.021;
-          ctx.save();
-          ctx.translate(x,foot);
-          if (phase < 1) ctx.scale(-1,1);
-          ctx.drawImage(people.image,...src,-width/2,-height,width,height);
-          ctx.restore();
+          scene.push({depth:foot, order:1, paint() {
+            ctx.save();
+            ctx.translate(x,foot);
+            if (phase < 1) ctx.scale(-1,1);
+            ctx.drawImage(people.image,...src,-width/2,-height,width,height);
+            ctx.restore();
+          }});
         }
       });
     }
@@ -256,24 +258,44 @@
       }
     }
 
-    function drawBuildings(buildings) {
+    function drawBuildings(buildings, scene) {
       for (const item of buildings) {
         const assetId = item.type || item.id;
         if (!art.rects[assetId]) continue;
-        const {width, height} = fit({...item, id: assetId}, art.rects, {assetId});
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(item.x, item.y, item.w, item.h);
-        ctx.clip();
+        const {width, height, baseInset = .15} = fit({...item, id: assetId}, art.rects, {assetId});
         const center = item.x + item.w / 2;
-        const baseline = item.y + item.h - .15;
-        ctx.fillStyle = '#55402d39';
-        ctx.beginPath();
-        ctx.ellipse(center + .03, baseline, width * .47, .105, 0, 0, Math.PI * 2);
-        ctx.fill();
-        if (assetId === 'boat' && !unlocked(item.region)) ctx.filter = 'grayscale(1) brightness(.8)';
-        sprite(assetId, center - width / 2, baseline - height, width, height);
-        ctx.restore();
+        const baseline = item.y + item.h - baseInset;
+        scene.push({depth:baseline, order:0, paint() {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(item.x, item.y, item.w, item.h);
+          ctx.clip();
+          ctx.fillStyle = '#55402d39';
+          ctx.beginPath();
+          ctx.ellipse(center + .03, baseline, width * .47, Math.min(.105, baseInset), 0, 0, Math.PI * 2);
+          ctx.fill();
+          if (assetId === 'boat' && !unlocked(item.region)) ctx.filter = 'grayscale(1) brightness(.8)';
+          sprite(assetId, center - width / 2, baseline - height, width, height);
+          ctx.restore();
+        }});
+      }
+    }
+
+    function drawPlantings(scene, position) {
+      const minX = -position.x / position.scale;
+      const minY = -position.y / position.scale;
+      const maxX = (size.width - position.x) / position.scale;
+      const maxY = (size.height - position.y) / position.scale;
+      for (const item of terrain.foregroundPlantings || []) {
+        if (item.x + item.width/2 < minX || item.x - item.width/2 > maxX || item.y < minY || item.y-item.height > maxY) continue;
+        scene.push({depth:item.y, order:2, paint() {
+          ctx.save();
+          if (terrain.foregroundPlantMask) ctx.clip(terrain.foregroundPlantMask, 'evenodd');
+          ctx.translate(item.x,item.y);
+          if (item.flip) ctx.scale(-1,1);
+          ctx.drawImage(item.image,...item.rect,-item.width/2,-item.height,item.width,item.height);
+          ctx.restore();
+        }});
       }
     }
 
@@ -313,7 +335,7 @@
     function drawRegionLabels(position) {
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
-      const titleFont = '600 12px "Song Town Reading", "Songti SC", SimSun, serif';
+      const titleFont = '400 12px "QingNiaoHuaGuangJianFangSong", "Songti SC", SimSun, serif';
       for (const region of plan.regions) {
         if (unlocked(region.id)) continue;
         const [wx, wy] = region.marker || region.view;
@@ -350,12 +372,18 @@
       ctx.translate(position.x, position.y);
       ctx.scale(scale, scale);
       ctx.imageSmoothingEnabled = true;
+      terrain.paintWater?.(ctx, {x:-position.x / scale, y:-position.y / scale,
+        w:size.width / scale, h:size.height / scale});
       ctx.drawImage(terrain, left, top, worldWidth, worldHeight);
       const buildings = [...(state?.buildings || [])].sort((a, b) => a.y + a.h - b.y - b.h);
       drawGrid(scale, buildings);
       drawBridges(scale);
-      drawPeople(buildings);
-      drawBuildings(buildings);
+      const scene = [];
+      drawPeople(buildings, scene);
+      drawBuildings(buildings, scene);
+      drawPlantings(scene, position);
+      scene.sort((a,b) => a.depth-b.depth || a.order-b.order);
+      for (const item of scene) item.paint();
       drawLocked(scale);
       highlight(state?.pending, '#bc7f31', '#d9a65b36', scale);
       if (placement) highlight(placement, placement.valid ? '#287455' : '#af4938',
