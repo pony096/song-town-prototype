@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#3c5528">
-  <meta name="description" content="宋城营造，选地、搭建和经营一座宋代水城。">
-  <title>宋城营造</title>
+  <meta name="description" content="汴京坊市录，选地、搭建和经营一座宋代水城。">
+  <title>汴京坊市录</title>
   <!-- GAME_STYLES -->
 </head>
 <body>
   <main id="song-game">
-    <section id="home-screen" class="screen home-screen" aria-label="宋城营造首页">
-      <h1 class="sr-only">宋城营造</h1>
+    <section id="home-screen" class="screen home-screen" aria-label="汴京坊市录首页">
+      <h1 class="home-title"><span class="sr-only">汴京坊市录</span><img class="home-title-art" src="__HOME_TITLE_ASSET__" alt="" aria-hidden="true" draggable="false"></h1>
       <button type="button" class="home-settings" id="home-settings" aria-label="设置">⚙</button>
       <nav class="home-actions" aria-label="游戏模式">
         <button type="button" class="game-button game-button--green" id="enter-city">开始营造</button>
@@ -21,9 +21,9 @@
     <section id="city-screen" class="screen city-screen" aria-label="城市营造" hidden>
       <div class="city-hud" aria-label="城市经营数据">
         <div class="city-hud-summary">
-          <div class="stat"><span class="stat-icon coin" aria-hidden="true"></span><span class="stat-copy"><span>资金</span><b id="city-cash">600</b></span></div>
-          <button id="city-pop-details" class="stat stat-action" type="button" aria-label="查看人口明细" aria-describedby="city-pop" aria-haspopup="dialog"><span class="stat-icon person" aria-hidden="true"></span><span class="stat-copy"><span>总人口</span><b id="city-pop">0</b></span></button>
-          <button id="city-income-details" class="stat stat-action" type="button" aria-label="查看收益明细" aria-describedby="city-income" aria-haspopup="dialog"><span class="stat-icon coins" aria-hidden="true"></span><span class="stat-copy"><span>收益 <small>／分钟</small></span><b id="city-income">+0</b></span></button>
+          <div class="stat"><span class="stat-copy"><span><span class="stat-icon coin" aria-hidden="true"></span>资金</span><b id="city-cash">600</b></span></div>
+          <button id="city-pop-details" class="stat stat-action" type="button" aria-label="查看人口明细" aria-describedby="city-pop" aria-haspopup="dialog"><span class="stat-copy"><span><span class="stat-icon person" aria-hidden="true"></span>总人口</span><b id="city-pop">0</b></span></button>
+          <button id="city-income-details" class="stat stat-action" type="button" aria-label="查看收益明细" aria-describedby="city-income" aria-haspopup="dialog"><span class="stat-copy"><span><span class="stat-icon coins" aria-hidden="true"></span>收益 <small>／分钟</small></span><b id="city-income">+0</b></span></button>
           <button id="city-settings" class="gear" type="button" aria-label="设置">⚙</button>
         </div>
         <button id="city-local-pop-details" class="city-region-status" type="button" aria-haspopup="dialog">

@@ -553,28 +553,53 @@
       ctx.globalAlpha = 1;
     }
 
-    function woodTile() {
-      // Draw this fixed design once at higher resolution. Rotated thin lines
-      // can then be filtered without changing which source pixels are selected.
-      const canvas = layer(128, 128);
+    function architecturalTile(season) {
+      // A complete timber-and-masonry storey. Keep the lattice fixed in this
+      // high-resolution cache so rotation never regenerates thin detail.
+      const canvas = layer(192, 192);
       const ctx = canvas.getContext('2d');
-      ctx.scale(4, 4);
-      const rectangles = [
-        [0, 0, 32, 32, '#342315'], [2, 2, 28, 28, '#9a602e'], [3, 4, 26, 18, '#523321'],
-        [5, 6, 22, 14, '#dfaf6d'], [7, 7, 18, 12, '#f0cf8e'], [10, 9, 12, 8, '#6c4228'],
-        [12, 10, 8, 6, '#efcc86'], [13, 12, 6, 3, '#c49458'], [2, 22, 28, 2, '#5c3521'],
-        [2, 24, 28, 6, '#aa6c37'], [2, 2, 28, 2, '#d9a661'], [4, 5, 2, 15, '#865027'],
-      ];
-      for (const [x, y, width, height, fill] of rectangles) {
-        ctx.fillStyle = fill;
-        ctx.fillRect(x, y, width, height);
-      }
-      ctx.fillStyle = '#744326';
-      for (let x = 5; x <= 28; x += 5) ctx.fillRect(x, 24, 1, 6);
+      ctx.scale(6, 6);
+      const palette = [
+        { wall:'#e4ddbd', roof:'#75806e', wood:'#866046', light:'#b99b65', stone:'#afb69f', pane:'#d3d9b6' },
+        { wall:'#eee3c6', roof:'#6f7d79', wood:'#81523b', light:'#be9462', stone:'#afb6ac', pane:'#c7d5c2' },
+        { wall:'#ecd9b6', roof:'#777264', wood:'#85533a', light:'#c7a16c', stone:'#b7ad98', pane:'#e2ca91' },
+        { wall:'#e9e7d5', roof:'#8c9b9a', wood:'#75604b', light:'#b4a27d', stone:'#bdc6c0', pane:'#d9e3df' },
+      ][season];
+      const box = (color,x,y,w,h) => { ctx.fillStyle=color;ctx.fillRect(x,y,w,h); };
+      box('#4d463a',0,0,32,32);
+      box(palette.wall,1,5,30,25);
+      // Grey eave tiles, a structural lintel and two continuous timber posts.
+      box(palette.roof,1,1,30,4);
+      box('#b9b9a1',2,1,28,1);
+      for(const x of [6,13,20,27]) box('#4f5b54',x,2,2,3);
+      box('#504737',0,5,32,2);
+      box(palette.wood,2,7,28,3);
+      box(palette.light,3,7,26,1);
+      box(palette.wood,3,9,3,19);
+      box(palette.wood,26,9,3,19);
+      box(palette.light,3,10,1,17);
+      box(palette.light,26,10,1,17);
+      // Recessed window with a readable, stable square lattice.
+      box('#5c4731',8,10,16,16);
+      box(palette.light,9,11,14,14);
+      box(palette.pane,10,12,12,12);
+      box(palette.wood,15,12,2,12);
+      box(palette.wood,10,17,12,2);
+      box('#f6ebce',11,12,3,1);
+      box('#f6ebce',18,12,3,1);
+      // Exposed masonry and a stone sill keep each unit recognisably architectural.
+      for(const y of [15,22]) { box('#b7ac8a',6,y,2,1);box('#b7ac8a',24,y,2,1); }
+      box(palette.wood,2,27,28,2);
+      box(palette.light,3,27,26,1);
+      box(palette.stone,1,29,30,2);
+      box('#e1dcc4',2,29,28,1);
+      box('#6e7165',10,30,1,1);
+      box('#6e7165',21,30,1,1);
+      if(season===3) { box('#e9eee6',2,1,10,1);box('#e9eee6',17,1,12,1); }
       return canvas;
     }
 
-    const tile = woodTile();
+    const tiles = [0,1,2,3].map(architecturalTile);
 
     const motifNames = [
       '岸柳抽芽', '滴雨入瓮', '蝶醒石阶', '双燕掠空', '纸鸢垂彩', '雨润茶芽',
@@ -1332,7 +1357,7 @@
       }
     }
 
-    return { WIDTH, HEIGHT, terms, load, paint, blockArt: tile,
+    return { WIDTH, HEIGHT, terms, load, paint, blockArt: term => tiles[Math.floor(term / 6)] || tiles[0],
       platform: Math.round(landscapeY(600)), verses: seasonalVerses.map(([line]) => line) };
   })();
   const STORAGE = 'song-town-challenge-v1';
@@ -1423,6 +1448,10 @@
     return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
   }
 
+  function validTerm(value, fallback) {
+    return Number.isInteger(value) && terms[value] ? value : fallback;
+  }
+
   function savedChallenge() {
     try {
       const saved = JSON.parse(window.localStorage.getItem(STORAGE) || '{}');
@@ -1445,7 +1474,8 @@
     // each restored block at full width using the current placement rule.
     const run = {
       ...candidate,
-      pieces: candidate.pieces.map(piece => ({ x: piece.x, width: 1 })),
+      pieces: candidate.pieces.map(piece => ({ x: piece.x, width: 1, term: validTerm(piece.term, candidate.start) })),
+      blockTerm: validTerm(candidate.blockTerm, seasonAt(candidate.start, candidate.elapsed).to),
       swayTime: Number.isFinite(candidate.swayTime) ? candidate.swayTime : candidate.elapsed,
       swing: candidate.pendulum ? candidate.swing : legacySwingPhase(candidate.swing),
       pendulum: true,
@@ -1464,7 +1494,7 @@
       const left = candidate.pendulum && Number.isFinite(candidate.landing.releaseLeft)
         ? candidate.landing.releaseLeft : towerLayout(run).centeredLeft + Math.round(offset * EDGE);
       const angle = Number.isFinite(candidate.landing.angle) ? candidate.landing.angle : 0;
-      run.landing = { ...landingFor(support, offset), releaseLeft: left, angle };
+      run.landing = { ...landingFor(support, offset, validTerm(candidate.landing.moving.term, run.blockTerm)), releaseLeft: left, angle };
     } else if (run.phase === 'settle') {
       const accepted = run.pieces.at(-1);
       if (!accepted) return null;
@@ -1489,8 +1519,8 @@
     return run?.pieces.at(-1) || FIRST_SUPPORT;
   }
 
-  function landingFor(support, offset) {
-    const moving = { x: support.x + offset, width: 1 };
+  function landingFor(support, offset, term) {
+    const moving = { x: support.x + offset, width: 1, term };
     const overlaps = Math.abs(offset) < (support.width + moving.width) / 2;
     return { moving, accepted: overlaps ? moving : null, offset };
   }
@@ -1546,12 +1576,12 @@
       ctx.fillStyle = ink;
       ctx.fillRect(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
     };
-    const drawLoose = (left, y, angle, opacity = 1) => {
+    const drawLoose = (left, y, angle, opacity = 1, term = run?.blockTerm ?? 0) => {
       ctx.save();
       ctx.globalAlpha = opacity;
       ctx.translate(left + EDGE / 2, y + EDGE / 2);
       ctx.rotate(angle);
-      ctx.drawImage(seasonal.blockArt, -EDGE / 2, -EDGE / 2, EDGE, EDGE);
+      ctx.drawImage(seasonal.blockArt(term), -EDGE / 2, -EDGE / 2, EDGE, EDGE);
       ctx.restore();
     };
 
@@ -1569,17 +1599,17 @@
       box('#655649', foundationLeft + 20, floor + 3, 1, 7);
       box('#655649', foundationLeft + 42, floor + 3, 1, 7);
     }
-    for (const {x, y, angle} of blocks) {
+    for (const {x, y, angle, term} of blocks) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
-      ctx.drawImage(seasonal.blockArt, -EDGE / 2, -EDGE, EDGE, EDGE);
+      ctx.drawImage(seasonal.blockArt(term), -EDGE / 2, -EDGE, EDGE, EDGE);
       ctx.restore();
     }
 
     if (phase === 'fall' && run.phaseTime < FALL_MS) {
       const t = run.phaseTime / FALL_MS;
-      drawLoose(run.landing.releaseLeft, releaseY + DROP_GAP * t * t, run.landing.angle * (1 - smoothStep(t)));
+      drawLoose(run.landing.releaseLeft, releaseY + DROP_GAP * t * t, run.landing.angle * (1 - smoothStep(t)), 1, run.landing.moving.term);
     }
 
     // The empty hook draws up, meets a fresh block and returns to full length
@@ -1850,6 +1880,7 @@
       run.phase = 'swing';
       run.phaseTime = 0;
       run.landing = null;
+      run.blockTerm = seasonAt(run.start, run.elapsed).to;
       persist();
       updatePlayControls();
     }
@@ -1869,9 +1900,9 @@
       if (run.phase === 'fall') {
         run.swayTime += milliseconds - Math.max(0, run.phaseTime - FALL_MS);
         if (run.phaseTime < FALL_MS) return;
-        const { releaseLeft, angle } = run.landing;
+        const { releaseLeft, angle, moving } = run.landing;
         const { centeredLeft, releaseY } = towerLayout(run);
-        run.landing = { ...landingFor(supportOf(run), (releaseLeft - centeredLeft) / EDGE), releaseLeft, angle };
+        run.landing = { ...landingFor(supportOf(run), (releaseLeft - centeredLeft) / EDGE, moving.term), releaseLeft, angle };
         if (!run.landing.accepted) {
           settleGame('challenge-miss');
           return;
@@ -1926,7 +1957,7 @@
         start: chosen, elapsed: 0, swing: Math.random() < .5 ? 0 : Math.PI,
         swayTime: 0, stress: 0, pendulum: true, impact: null,
         recordTarget: best,
-        phase: 'swing', phaseTime: 0, pieces: [], landing: null,
+        phase: 'swing', phaseTime: 0, pieces: [], landing: null, blockTerm: chosen,
       };
       nextPiece();
       screen = 'play';
@@ -1960,7 +1991,7 @@
       hideGuide();
       if (!renderedDropPose) draw();
       const { offset, left, angle, swing, swayTime } = renderedDropPose;
-      run.landing = { ...landingFor(supportOf(run), offset), releaseLeft: left, angle };
+      run.landing = { ...landingFor(supportOf(run), offset, run.blockTerm), releaseLeft: left, angle };
       run.swing = swing;
       run.swayTime = swayTime;
       run.phase = 'fall';

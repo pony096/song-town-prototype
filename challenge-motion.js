@@ -57,7 +57,7 @@
       const x = support.x + offset * Math.cos(support.angle) + lift * Math.sin(support.angle);
       const y = support.y + offset * Math.sin(support.angle) - lift * Math.cos(support.angle);
       const top = {x:x + edge * Math.sin(angle), y:y - edge * Math.cos(angle), angle, width:edge};
-      if (y + edge > 0 && top.y - edge < viewHeight) blocks.push({x, y, angle, top, contact});
+      if (y + edge > 0 && top.y - edge < viewHeight) blocks.push({x, y, angle, top, contact, term:piece.term});
       previousTop = support;
       support = top;
       previousX = piece.x;

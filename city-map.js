@@ -197,6 +197,8 @@
     }
 
     const walkingLanes = [[3,18,54.05],[16.5,33,43.8],[2.8,9.65,30.8],[21,34.7,28.85],[6.5,32,15.4]];
+    // These lanes stay inside the existing north/south road segments.
+    const verticalWalkingLanes = [[19.55,51.35,54.15],[15.65,41.35,44.1],[10.65,24.45,35.8],[28.65,19.45,34.25],[15.65,1.45,12.6]];
     const citizenTypes = ['residentWoman','residentMan','girl','server','shopkeeperWoman','porter','medic','elderMan','fisherman','boy','scholar'];
 
     function drawPeople(buildings, scene) {
@@ -213,19 +215,26 @@
         const [start,end,y] = walkingLanes[region] || [];
         if (start === undefined) return;
         for (let i = 0; i < Math.min(6,count); i += 1) {
-          const id = citizenTypes[(region*3+i)%citizenTypes.length];
+          const vertical = i % 3 === 1;
+          const id = vertical ? (i % 2 ? 'residentWoman' : 'residentMan') : citizenTypes[(region*3+i)%citizenTypes.length];
           const src = people.rects[id];
           if (!src) continue;
-          const phase = (time * (.045 + (i % 3) * .008) + (i+.55) / Math.min(6,count)) % 2;
-          const x = start + (end-start) * (1-Math.abs(1-phase));
+          const [laneX, north, south] = verticalWalkingLanes[region];
+          const phase = vertical
+            ? (time * (.46 + (i % 3) * .08) / (south-north) + (i+.55) / Math.min(6,count)) % 2
+            : (time * (.045 + (i % 3) * .008) + (i+.55) / Math.min(6,count)) % 2;
+          const along = 1-Math.abs(1-phase);
+          const x = vertical ? laneX + (i >= 4 ? .28 : 0) : start + (end-start) * along;
           const height = src[3]*.0066;
-          const width = src[2]*.0066;
-          const foot = y + (i%2)*.21 + Math.sin(time*12+i)*.021;
+          const rear = vertical && phase >= 1 && people.backImage && people.backRects?.[id];
+          const sprite = rear ? people.backRects[id] : src;
+          const width = height * sprite[2] / sprite[3];
+          const foot = (vertical ? north + (south-north) * along : y + (i%2)*.21) + Math.sin(time*12+i)*.021;
           scene.push({depth:foot, order:1, paint() {
             ctx.save();
             ctx.translate(x,foot);
-            if (phase < 1) ctx.scale(-1,1);
-            ctx.drawImage(people.image,...src,-width/2,-height,width,height);
+            if (!vertical && phase < 1) ctx.scale(-1,1);
+            ctx.drawImage(rear ? people.backImage : people.image,...sprite,-width/2,-height,width,height);
             ctx.restore();
           }});
         }

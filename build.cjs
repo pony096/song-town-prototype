@@ -24,6 +24,8 @@ const assets = {
   colorRects: data('assets/song-town-city-colors.json'),
   people: embed('song-town-people.webp','image/webp'),
   peopleRects: data('assets/song-town-people.json'),
+  peopleBack: embed('song-town-people-back-v13.webp','image/webp'),
+  peopleBackRects: data('assets/song-town-people-back-v13.json'),
   seasonBackground: embed('solar-river-town.webp','image/webp'),
   music: {
     home: embed('music/home.mp3', 'audio/mpeg'),
@@ -32,8 +34,13 @@ const assets = {
     challenge: [1,2,3,4].map(index => embed(`music/challenge-${index}.mp3`, 'audio/mpeg')),
   },
 };
-const palette = { 'home-art': 'home', coin: 'hud-coin', person: 'hud-person', coins: 'hud-coins' };
-const vars = Object.entries(palette).map(([key, name]) => `--${key}: url("${embed(`${name}.webp`,'image/webp')}");`).join('\n');
+const homeButtonLayout = data('assets/home-button-v16.json');
+const palette = { 'home-art': 'home-bianjing-v12', 'home-button-art':'home-button-v16', coin: 'hud-coin', person: 'hud-person', coins: 'hud-coins' };
+const vars = [...Object.entries(palette).map(([key, name]) => `--${key}: url("${embed(`${name}.webp`,'image/webp')}");`),
+  `--ui-panel-frame: url("${embed('ui-panel-frame-v13.svg','image/svg+xml')}");`,
+  `--ui-ornament: url("${embed('ui-ornament-v13.svg','image/svg+xml')}");`,
+  `--home-button-size: ${homeButtonLayout.size};`,
+  `--home-button-position: ${homeButtonLayout.position};`].join('\n');
 const fontStyles = [
   ['QingNiaoHuaGuangJianFangSong', 'fonts/qingniao-fangsong.ttf'],
   ['DaMengXiuKai', 'fonts/dameng-xiukai.ttf'],
@@ -43,7 +50,7 @@ const seasonalFontStyles = [
   ['Song Town Reading', 'song-town-wenkai.woff2', 'song-town-wenkai-OFL.txt'],
   ['Song Challenge Verse', 'solar-running-script.woff2', 'solar-running-script-OFL.txt'],
 ].map(([family, asset, license]) => `/*\n${text(`assets/${license}`).replace(/[ \t]+$/gm, '')}\n*/\n@font-face { font-family: '${family}'; src: url('${embed(asset, 'font/woff2')}') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }`).join('\n');
-const style = `${fontStyles}\n${seasonalFontStyles}\n:root {\n${vars}\n}\n${text('prototype.css')}\n${text('challenge.css')}`;
+const style = `${fontStyles}\n${seasonalFontStyles}\n:root {\n${vars}\n}\n${text('prototype.css')}\n${text('challenge.css')}\n${text('ui-panels.css')}`;
 const modules = [
   'assets/song-town-progressive-plan.js', 'assets/song-town-shoreline.js', 'assets/song-town-landscape.js',
   'assets/song-town-waterfront.js', 'assets/song-town-grid-fit.js', 'city-engine.js', 'city-map.js',
@@ -51,7 +58,8 @@ const modules = [
 ];
 const code = [`window.songPrototypeAssets = ${JSON.stringify(assets)};`, ...modules.map(name => `// ${name}\n${text(name)}`)]
   .join('\n;\n').replace(/<\/script/gi, '<\\/script');
-const html = text('index.html').replace('<!-- GAME_STYLES -->', () => `<style>\n${style}\n</style>`)
+const html = text('index.html').replace('__HOME_TITLE_ASSET__', () => embed('home-title-bianjing-v16.webp','image/webp'))
+  .replace('<!-- GAME_STYLES -->', () => `<style>\n${style}\n</style>`)
   .replace('<!-- GAME_SCRIPTS -->', () => `<script>\n${code}\n</script>`);
 const destination = file('dist/index.html');
 fs.mkdirSync(path.dirname(destination), {recursive:true});

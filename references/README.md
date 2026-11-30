@@ -19,3 +19,7 @@
 - [当前搭建界面](screens/workshop-390.png) · [挑战雪景参考](concept-art/challenge-snow.png) · [当前挑战界面](screens/challenge-390.png)
 
 完整界面设计可在 [手机端设计稿](https://chatgpt.com/space/page_0de8e15c18908191ae1f8ec0f388a209) 查看，需设计稿的访问权限。当前原型四张界面截图随仓库提供，可在本地直接核对。
+
+第十三轮用户提供的书法艺术字、像素窗框与按键风格参考保存在 [ui-v13/](ui-v13/)。实际使用的生成素材、可编辑窗框和完整提示词见 [第十三轮设计记录](../docs/ui-v13-art.md)。
+
+第十六轮用户提供的卷轴首页与木纹按键参考保存在 [ui-v16/home-layout.png](ui-v16/home-layout.png)，对应生成素材、完整提示词及收益计时修正见 [第十六轮记录](../docs/ui-v16-art-and-income.md)。

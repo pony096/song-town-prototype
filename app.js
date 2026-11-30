@@ -61,17 +61,18 @@
 
   const images = [assets.buildings, assets.landscape, assets.textures, assets.colors, assets.people];
   if (assets.blueprints) images.push(assets.blueprints);
+  if (assets.peopleBack) images.push(assets.peopleBack);
   const artReady = Promise.all(images.map(src => {
     const image = new Image();
     image.src = src;
     return image.decode().then(() => image);
-  })).then(([image, landscape, textures, colors, people, blueprints]) => {
+  })).then(([image, landscape, textures, colors, people, blueprints, peopleBack]) => {
     window.songSpriteImage = landscape;
     window.songTextureImage = textures;
     window.songSpriteRects = assets.landscapeRects;
     window.songTextureRects = assets.textureRects;
     blueprintSheet = blueprints;
-    mapData = {art: {image, rects: assets.buildingRects}, people: {image:people, rects:assets.peopleRects},
+    mapData = {art: {image, rects: assets.buildingRects}, people: {image:people, rects:assets.peopleRects, backImage:peopleBack, backRects:assets.peopleBackRects},
       landscape: {...mapPlan, paintWaterfront: paintSongWaterfront, colorPlants: {image: colors, rects: assets.colorRects}}};
   });
 
@@ -111,9 +112,10 @@
     byId('close-drawer').focus({preventScroll: true});
   }
 
-  function toast(message) {
+  function toast(message, {completed = false} = {}) {
     const el = byId('city-toast');
     el.textContent = message;
+    el.classList.toggle('city-toast--complete', completed);
     el.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { el.hidden = true; }, 2900);
@@ -591,13 +593,13 @@
     const groups = city.regions.map(region => {
       const current = region.id === viewedRegion;
       const sources = city.contributions[region.id][kind];
-      const rows = sources.map(({site, amount}) => `<li><div><b>${core.catalog[site.type].label}</b><small>${site.quality || '普通'} · ${site.x + 1} 列 ${site.y + 1} 行</small></div><strong>+${measure(amount)}</strong></li>`).join('');
+      const rows = sources.map(({site, amount}) => `<li><div class="ledger-source-heading"><b>${core.catalog[site.type].label}</b><small class="ledger-source-quality" data-quality="${site.quality || '普通'}">${site.quality || '普通'}</small></div><strong>+${measure(amount)}</strong></li>`).join('');
       const empty = region.active ? '本区暂无生效的建筑贡献。' : region.owned ? '本区失联，暂停计入全城。' : '本区尚未开放。';
       return `<details class="ledger-group${current ? ' ledger-group--current' : ''}"${current || region.id === openContributor ? ' open' : ''}>
         <summary><span class="ledger-district"><b>${region.name}</b>${current ? '<small>当前区域</small>' : ''}</span><strong>${measure(region[kind])}</strong></summary>
         ${rows ? `<ul class="ledger-sources">${rows}</ul>` : `<p class="ledger-empty">${empty}</p>`}</details>`;
     }).join('');
-    panel(population ? '人口明细' : '收益明细', `<div class="ledger-total"><span>${population ? '全城总人口' : '全城每分钟收益'}</span><strong>${measure(city[kind])}</strong></div>
+    panel(population ? '人口明细' : '收益明细', `<div class="ledger-total"><span>${population ? '全城人口' : '全城收益'}</span><strong>${measure(city[kind])}</strong></div>
       <div class="ledger-groups">${groups}</div>`);
   }
 
@@ -691,9 +693,6 @@
   const SWING_PERIOD = 3100;
   const GRADE_MS = 480;
   const SNAP_MS = 150;
-  const boardLayouts = Object.keys(core.catalog).map(type => core.blueprintFor(type));
-  const maxBlueprintWidth = Math.max(...boardLayouts.map(layout => layout.cols));
-  const maxBlueprintHeight = Math.max(...boardLayouts.map(layout => layout.rows));
   const swingRoom = SWING_LENGTH * Math.sin(SWING_ANGLE);
   let boardAt = 0;
   let swingTime = 0;
@@ -703,6 +702,29 @@
   let falling = null;
   let impact = null;
   let landed = null;
+  let boardSizing = null;
+
+  function fitBoard(width, cableSpace, layout) {
+    if (boardSizing?.width === width && boardSizing.space === cableSpace
+        && boardSizing.cols === layout.cols && boardSizing.rows === layout.rows) return boardSizing;
+    // Leave a short, visible cable above the highest target. Fit the actual
+    // tilted square as well as the blueprint; wide buildings need more cable.
+    let low = 0;
+    let high = Math.min(64, cableSpace / (layout.rows + DROP_GAP + 1.1));
+    const extentAt = side => {
+      const cable = cableSpace / side - layout.rows - DROP_GAP;
+      const tilt = Math.atan2(swingRoom, cable);
+      return swingRoom + Math.sin(tilt) + (Math.cos(tilt) - 1) / 2;
+    };
+    for (let i = 0; i < 16; i++) {
+      const side = (low + high) / 2;
+      if (side * (layout.cols + 2 * extentAt(side)) <= width - 10) low = side;
+      else high = side;
+    }
+    boardSizing = {width, space:cableSpace, cols:layout.cols, rows:layout.rows,
+      side:low, swingExtent:extentAt(low)};
+    return boardSizing;
+  }
 
   function resetBoard() {
     boardAt = performance.now();
@@ -799,14 +821,7 @@
     const beamY = Math.round(height * .06);
     const cableSpace = bottom - beamY - 5;
     if (cableSpace <= 0) return;
-    const previousSide = Math.min(64, (width - 18) / (maxBlueprintWidth + 2 * (swingRoom + .15)),
-      height * .86 / (maxBlueprintHeight + DROP_GAP + SWING_LENGTH));
-    const verticalFit = Math.min(previousSide * 1.12, cableSpace / (layout.rows + DROP_GAP + 2.6));
-    // A tilted square reaches beyond its upright edge, especially near the top row.
-    const shortestCable = cableSpace / verticalFit - layout.rows - DROP_GAP;
-    const maxTilt = Math.atan2(swingRoom, shortestCable);
-    const swingExtent = swingRoom + Math.sin(maxTilt) + (Math.cos(maxTilt) - 1) / 2;
-    const side = Math.min(verticalFit, (width - 10) / (layout.cols + 2 * swingExtent));
+    const {side, swingExtent} = fitBoard(width, cableSpace, layout);
     const left = (width - layout.cols * side) / 2;
     const top = bottom - layout.rows * side;
     const centerOf = cell => left + (cell.x + .5) * side;
@@ -998,7 +1013,7 @@
       impact.after = () => panel('搭建完成', `<p><strong>${next.label}</strong> · ${result.quality}</p>
         <p>施工精度 ${result.accuracy.toFixed(1)}%</p>
         <div class="action-row">${button('back','返回城市',{primary:true,sound:'close'})}</div>`, {
-        back: () => {show('city'); redraw(); toast(`${next.label}已完工`);},
+        back: () => {show('city'); redraw(); toast(`${next.label}已完工`, {completed:true});},
       });
     } else {
       updateBuild();
@@ -1067,14 +1082,22 @@
     challenge.show();
   });
 
-  let previous = performance.now();
-  let incomeActive = !document.hidden;
-  function accrueIncome(now = performance.now()) {
-    const elapsed = (now - previous) / 1000;
-    previous = now;
-    // Saved wall-clock time is never used for income. A long heartbeat gap
-    // also counts as suspension, even if the device missed visibility events.
-    if (!incomeActive || elapsed <= 0 || elapsed > 2) return;
+  let incomeFrame = 0;
+  let previousIncomeFrame = null;
+  let renderedIncomeSeconds = 0;
+  let incomePageActive = true;
+  let incomeFrozen = false;
+  let incomeWindowActive = document.hasFocus();
+  function incomeIsActive() {
+    return incomePageActive && !incomeFrozen && incomeWindowActive
+      && !document.hidden && document.hasFocus();
+  }
+  function accrueIncome() {
+    // Only spend time already witnessed in focused, visible animation frames.
+    // Timers and saved dates never estimate time spent outside the game.
+    const elapsed = renderedIncomeSeconds;
+    renderedIncomeSeconds = 0;
+    if (elapsed <= 0) return;
     const {income} = core.tick(elapsed);
     for (const milestone of milestones) {
       const {amount} = milestone;
@@ -1091,18 +1114,60 @@
     }
     updateCity();
   }
-  function setIncomeActive(active) {
-    const now = performance.now();
-    accrueIncome(now);
-    incomeActive = active;
-    previous = now;
+  function stopIncomeClock() {
+    if (incomeFrame) cancelAnimationFrame(incomeFrame);
+    incomeFrame = 0;
+    previousIncomeFrame = null;
+    accrueIncome();
   }
-  document.addEventListener('visibilitychange', () => setIncomeActive(!document.hidden));
-  window.addEventListener('pagehide', () => setIncomeActive(false));
-  window.addEventListener('pageshow', () => setIncomeActive(!document.hidden));
-  document.addEventListener('freeze', () => setIncomeActive(false));
-  document.addEventListener('resume', () => setIncomeActive(!document.hidden));
+  function trackIncomeFrame(now) {
+    incomeFrame = 0;
+    if (!incomeIsActive()) { previousIncomeFrame = null; accrueIncome(); return; }
+    if (previousIncomeFrame !== null) {
+      const elapsed = (now - previousIncomeFrame) / 1000;
+      // A paused renderer resumes with a large timestamp jump. Discard the
+      // entire gap, including when the host missed blur/visibility events.
+      if (elapsed > 0 && elapsed <= .25) renderedIncomeSeconds += elapsed;
+    }
+    previousIncomeFrame = now;
+    incomeFrame = requestAnimationFrame(trackIncomeFrame);
+  }
+  function syncIncomeClock() {
+    stopIncomeClock();
+    if (incomeIsActive()) incomeFrame = requestAnimationFrame(trackIncomeFrame);
+  }
+  document.addEventListener('visibilitychange', () => {
+    incomeWindowActive = document.hasFocus();
+    syncIncomeClock();
+  });
+  window.addEventListener('blur', () => { incomeWindowActive = false; stopIncomeClock(); });
+  window.addEventListener('focus', () => { incomeWindowActive = document.hasFocus(); syncIncomeClock(); });
+  window.addEventListener('pagehide', () => { incomePageActive = false; stopIncomeClock(); });
+  window.addEventListener('pageshow', () => {
+    incomePageActive = true;
+    incomeWindowActive = document.hasFocus();
+    syncIncomeClock();
+  });
+  document.addEventListener('freeze', () => { incomeFrozen = true; stopIncomeClock(); });
+  document.addEventListener('resume', () => {
+    incomeFrozen = false;
+    incomeWindowActive = document.hasFocus();
+    syncIncomeClock();
+  });
+  function wakeIncomeClock(event) {
+    // A genuine gesture also restores hosts that omitted a cached-page
+    // pageshow/resume event. Synthetic input cannot wake a closed session.
+    if (!incomeFrame && event.isTrusted && !document.hidden && document.hasFocus()) {
+      incomePageActive = true;
+      incomeFrozen = false;
+      incomeWindowActive = true;
+      syncIncomeClock();
+    }
+  }
+  document.addEventListener('pointerdown', wakeIncomeClock, {capture:true});
+  document.addEventListener('keydown', wakeIncomeClock, {capture:true});
   setInterval(accrueIncome, 500);
+  syncIncomeClock();
   setInterval(() => {
     if (!document.hidden && page === 'city' && core.state.buildings.length && !reducedMotion.matches) drawCityMap();
   }, 125);

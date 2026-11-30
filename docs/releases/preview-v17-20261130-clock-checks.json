@@ -1,0 +1,27 @@
+{
+  "checks": [
+    "Reproduced old timer crediting 900 during 15 unfocused minutes while visibility stays true",
+    "One focused, rendered minute credits exactly the city income",
+    "Fifteen unfocused minutes credit zero even if the host still reports a visible page",
+    "Returning focus does not catch up the unfocused interval",
+    "Income resumes using new foreground frames",
+    "Two hidden hours credit zero",
+    "Making the page visible again grants no offline money",
+    "A stopped renderer with stale visible/focus flags cannot earn or catch up its one-hour frame gap",
+    "Normal rendering restarts income after a renderer suspension",
+    "A hidden/closed page cannot resume from a stray focus event",
+    "Restoring a cached page starts a fresh timing baseline",
+    "Frozen time is not counted",
+    "Resume grants no frozen-time catch-up",
+    "The frame loop also detects focus loss when no blur event arrives",
+    "Loading a save dated 30 days earlier preserves its balance without offline income",
+    "A reopened save earns only its new rendered foreground minute",
+    "Synthetic pointer input cannot revive a closed cached page",
+    "A genuine gesture revives a cached host without catching up the missing pageshow interval",
+    "Active rendering can earn again after a genuine cached-page gesture"
+  ],
+  "oldUnfocusedEarned": 900,
+  "newUnfocusedEarned": 0,
+  "incomePerMinute": 60,
+  "balancePreservedOnLoad": 966
+}

@@ -1,0 +1,45 @@
+{
+  "url": "http://127.0.0.1:4173/index.html?rev=v17-completion",
+  "checks": [
+    "Local preview server serves the updated build",
+    "Start a free house through catalogue, legal map placement and confirmation",
+    "Opening settings preserves the unfinished construction",
+    "Refresh restores the unfinished project",
+    "390px: normal completion shows the framed paper notice within the map",
+    "390px: notice allows map interactions through it",
+    "320px: normal completion shows the framed paper notice within the map",
+    "320px: notice allows map interactions through it",
+    "Completion notice dismisses automatically",
+    "Completed building persists after refresh",
+    "No uncaught browser errors"
+  ],
+  "geometry": [
+    {
+      "viewport": 390,
+      "text": "一层民居已完工",
+      "completion": true,
+      "paper": true,
+      "frame": true,
+      "pointerEvents": "none",
+      "x": 91.09375,
+      "y": 690,
+      "width": 207.8125,
+      "height": 62,
+      "fits": true
+    },
+    {
+      "viewport": 320,
+      "text": "一层民居已完工",
+      "completion": true,
+      "paper": true,
+      "frame": true,
+      "pointerEvents": "none",
+      "x": 56.09375,
+      "y": 414,
+      "width": 207.8125,
+      "height": 62,
+      "fits": true
+    }
+  ],
+  "errors": []
+}
