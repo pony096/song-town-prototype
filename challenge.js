@@ -1352,6 +1352,17 @@
   const FOUNDATION_EDGE = 66;
   const FIRST_SUPPORT = Object.freeze({ x: 0, width: FOUNDATION_EDGE / EDGE });
   const { WIDTH, HEIGHT, terms } = seasonal;
+  const LAND_SOUNDS = {
+    Perfect: 'challenge-perfect',
+    Great: 'challenge-great',
+    Good: 'challenge-good',
+    Steady: 'challenge-land',
+  };
+
+  function landingGrade(offset) {
+    const error = Math.abs(offset);
+    return error <= .05 ? 'Perfect' : error <= .15 ? 'Great' : error <= .3 ? 'Good' : 'Steady';
+  }
 
   function html() {
     return [
@@ -1359,11 +1370,11 @@
       '  <header class="st-challenge-hud">',
       '    <output class="st-challenge-term" aria-label="当前节气">立春</output>',
       '    <span class="st-challenge-count"><strong>0</strong> 层</span>',
-      '    <button class="st-challenge-pause" type="button" data-challenge-action="pause">暂停</button>',
+      '    <button class="st-challenge-pause" type="button" data-challenge-action="pause" data-sfx="none">暂停</button>',
       '    <button class="st-challenge-settings" type="button" data-challenge-action="settings" aria-label="设置">⚙</button>',
       '  </header>',
       '  <div class="st-challenge-stage">',
-      '    <button type="button" class="st-challenge-field" data-challenge-action="drop" aria-label="落下木块">',
+      '    <button type="button" class="st-challenge-field" data-challenge-action="drop" data-sfx="none" aria-label="落下木块">',
       '      <canvas width="300" height="650" aria-hidden="true"></canvas>',
       '    </button>',
       '    <span class="st-challenge-ink" aria-hidden="true"><span></span><b>节气</b></span>',
@@ -1374,27 +1385,27 @@
       '      <section class="st-challenge-card st-challenge-setup" aria-labelledby="st-challenge-title">',
       '        <h2 id="st-challenge-title" class="st-challenge-best"><span>历史最高</span><strong><b data-challenge-stat="best">0</b><small>层</small></strong></h2>',
       '        <div class="st-challenge-records"><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span></div>',
-      '        <label><span>开局节气</span><select aria-label="开局节气"></select></label>',
+      '        <label><span>开局节气</span><select aria-label="开局节气" data-sfx="none"></select></label>',
       '        <p class="st-challenge-no-attempts" hidden>今日次数已用完</p>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="start">开始挑战</button>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" hidden>继续挑战</button>',
-      '        <button class="st-challenge-link" type="button" data-challenge-action="back">返回</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="start" data-sfx="none">开始挑战</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" data-sfx="none" hidden>继续挑战</button>',
+      '        <button class="st-challenge-link" type="button" data-challenge-action="back" data-sfx="none">返回</button>',
       '      </section>',
       '      <section class="st-challenge-card st-challenge-break" aria-label="挑战暂停" hidden>',
       '        <h2>挑战暂停</h2>',
       '        <p>当前层数 <b data-challenge-stat="height"></b></p>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume">继续挑战</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" data-sfx="none">继续挑战</button>',
       '        <div class="st-challenge-actions">',
-      '          <button class="st-challenge-link" type="button" data-challenge-action="back">返回</button>',
-      '          <button class="st-challenge-link" type="button" data-challenge-action="retire">结算本局</button>',
+      '          <button class="st-challenge-link" type="button" data-challenge-action="back" data-sfx="none">返回</button>',
+      '          <button class="st-challenge-link" type="button" data-challenge-action="retire" data-sfx="none">结算本局</button>',
       '        </div>',
       '      </section>',
       '      <section class="st-challenge-card st-challenge-result" aria-labelledby="st-challenge-result-title" hidden>',
       '        <h2 id="st-challenge-result-title">本局结算</h2>',
       '        <output class="st-challenge-result-height"><strong data-challenge-stat="result"></strong> 层</output>',
       '        <div class="st-challenge-records"><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span><span>最高 <b data-challenge-stat="best"></b> 层</span></div>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="again">再挑战</button>',
-      '        <button class="st-challenge-link" type="button" data-challenge-action="back">返回</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="again" data-sfx="none">再挑战</button>',
+      '        <button class="st-challenge-link" type="button" data-challenge-action="back" data-sfx="none">返回</button>',
       '      </section>',
       '    </div>',
       '  </div>',
@@ -1622,6 +1633,7 @@
   function mount({ root, onBack, onSettings, onState }) {
     root.classList.add('st-challenge-root');
     root.innerHTML = html();
+    const playSound = cue => window.SongTownSfx?.play(cue);
     const canvas = root.querySelector('canvas');
     const ctx = canvas.getContext('2d', { alpha: false });
     const field = root.querySelector('.st-challenge-field');
@@ -1755,12 +1767,10 @@
       feedback.textContent = '';
     }
 
-    function showFeedback(offset, contactY) {
+    function showFeedback(grade, contactY) {
       clearFeedback();
-      const error = Math.abs(offset);
-      const grade = error <= .05 ? 'Perfect' : error <= .15 ? 'Great' : error <= .3 ? 'Good' : 'Steady';
       feedback.style.top = `${Math.min(78, (contactY - 46) / HEIGHT * 100)}%`;
-      feedback.dataset.grade = error <= .05 ? 'perfect' : 'good';
+      feedback.dataset.grade = grade === 'Perfect' ? 'perfect' : 'good';
       feedback.textContent = grade;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const animation = feedback.animate(reduced ? [{opacity:1},{opacity:1,offset:.7},{opacity:0}] : [
@@ -1823,7 +1833,7 @@
       lastPaint = -Infinity;
     }
 
-    function settleGame() {
+    function settleGame(cue) {
       lastResult = run;
       resultHeight = run?.pieces.length || 0;
       best = Math.max(best, resultHeight);
@@ -1831,6 +1841,7 @@
       screen = 'result';
       stopClock();
       persist();
+      playSound(cue);
       updateControls();
       draw();
     }
@@ -1862,13 +1873,16 @@
         const { centeredLeft, releaseY } = towerLayout(run);
         run.landing = { ...landingFor(supportOf(run), (releaseLeft - centeredLeft) / EDGE), releaseLeft, angle };
         if (!run.landing.accepted) {
-          settleGame();
+          settleGame('challenge-miss');
           return;
         }
         run.pieces.push(run.landing.accepted);
         run.stress += Math.abs(run.landing.offset);
         run.impact = { time: run.swayTime, offset: run.landing.offset };
-        showFeedback(run.landing.offset, releaseY + DROP_GAP);
+        const grade = landingGrade(run.landing.offset);
+        const breaksRecord = height > 0 && height === run.recordTarget && height === best;
+        playSound(height === 0 ? 'challenge-base' : breaksRecord ? 'challenge-record' : LAND_SOUNDS[grade]);
+        showFeedback(grade, releaseY + DROP_GAP);
         best = Math.max(best, run.pieces.length);
         run.phase = 'settle';
         run.phaseTime -= FALL_MS;
@@ -1884,7 +1898,11 @@
     function frame(timestamp) {
       raf = 0;
       if (!showing || screen !== 'play') return;
-      if (lastTick !== null) advance(Math.max(0, timestamp - lastTick));
+      if (lastTick !== null) {
+        const previousTerm = Math.floor(run.elapsed / SEASON_MS);
+        advance(Math.max(0, timestamp - lastTick));
+        if (screen === 'play' && Math.floor(run.elapsed / SEASON_MS) !== previousTerm) playSound('challenge-season');
+      }
       if (screen !== 'play') return;
       lastTick = timestamp;
       if (timestamp - lastPaint >= 30 || (run.phase === 'swing' && !renderedDropPose)) {
@@ -1907,27 +1925,31 @@
       run = {
         start: chosen, elapsed: 0, swing: Math.random() < .5 ? 0 : Math.PI,
         swayTime: 0, stress: 0, pendulum: true, impact: null,
+        recordTarget: best,
         phase: 'swing', phaseTime: 0, pieces: [], landing: null,
       };
       nextPiece();
       screen = 'play';
+      playSound('challenge-start');
       updateControls();
       showGuide();
       draw();
       startClock();
     }
 
-    function pauseGame() {
+    function pauseGame(manual = false) {
       if (screen !== 'play' || !run) return;
       screen = 'pause';
       stopClock();
       persist();
+      if (manual) playSound('pause');
       updateControls();
     }
 
     function resumeGame() {
       if (!run) return;
       screen = 'play';
+      playSound('resume');
       updateControls();
       draw();
       startClock();
@@ -1943,6 +1965,7 @@
       run.swayTime = swayTime;
       run.phase = 'fall';
       run.phaseTime = 0;
+      playSound('challenge-drop');
       persist();
       updatePlayControls();
       draw();
@@ -1967,7 +1990,10 @@
     }
 
     selector.addEventListener('change', () => {
-      chosen = Number(selector.value);
+      const next = Number(selector.value);
+      if (next === chosen) return;
+      chosen = next;
+      playSound('select-term');
       draw();
     });
     root.addEventListener('click', event => {
@@ -1975,15 +2001,17 @@
       if (action === 'start') begin();
       if (action === 'drop') drop();
       if (action === 'resume') resumeGame();
-      if (action === 'pause') screen === 'pause' ? resumeGame() : pauseGame();
+      if (action === 'pause') screen === 'pause' ? resumeGame() : pauseGame(true);
       if (action === 'settings') { pauseGame(); onSettings?.(); }
-      if (action === 'retire' && screen === 'pause') settleGame();
+      if (action === 'retire' && screen === 'pause') settleGame('challenge-finish');
       if (action === 'again') {
         screen = 'setup';
+        playSound('challenge-retry');
         updateControls();
         draw();
       }
       if (action === 'back') {
+        playSound('menu-back');
         hide();
         onBack?.();
       }

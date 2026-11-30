@@ -21,7 +21,7 @@
   function icon(name) {
     return `<svg class="achievement-medal" viewBox="0 0 80 88" aria-hidden="true"><path class="badge-ribbon" d="M20 58l-5 26 15-8 10 6V62zm40 0 5 26-15-8-10 6V62z"/><path class="badge-gold badge-frame" d="M40 3l23 10 12 25-9 25-26 12-26-12L5 38l12-25z"/><path class="badge-paper" d="M40 10l19 8 9 21-8 19-20 10-20-10-8-19 10-21z"/><g class="badge-motif">${motifs[name] || motifs.market}</g></svg>`;
   }
-  function createNotice({root}) {
+  function createNotice({root, onReveal}) {
     const notice = document.createElement('aside');
     notice.className = 'achievement-notice';
     notice.hidden = true;
@@ -50,7 +50,7 @@
       if (current) { notice.hidden = false; animation?.play(); return; }
       current = queue.shift();
       if (!current) return;
-      notice.innerHTML = `<div class="achievement-notice-medal">${icon(current.icon)}</div><div class="achievement-notice-copy"><small>成就达成</small><strong>${current.name}</strong><span>${current.amount.toLocaleString('zh-CN')} 钱／分钟</span></div><button type="button" class="achievement-dismiss" aria-label="关闭成就">×</button>`;
+      notice.innerHTML = `<div class="achievement-notice-medal">${icon(current.icon)}</div><div class="achievement-notice-copy"><small>成就达成</small><strong>${current.name}</strong><span>${current.amount.toLocaleString('zh-CN')} 钱／分钟</span></div><button type="button" class="achievement-dismiss" data-sfx="close" aria-label="关闭成就">×</button>`;
       notice.hidden = false;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       animation = notice.animate([
@@ -60,6 +60,7 @@
         {opacity:0,transform:reduced ? 'translateX(-50%)' : 'translate(-50%, -6px)'},
       ], {duration:3200,easing:'ease-out',fill:'both'});
       animation.onfinish = finish;
+      onReveal?.();
     }
     notice.addEventListener('click', event => { if (event.target.closest('.achievement-dismiss')) finish(); });
     document.addEventListener('visibilitychange', pump);

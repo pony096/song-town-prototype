@@ -20,16 +20,23 @@
     </section>
     <section id="city-screen" class="screen city-screen" aria-label="城市营造" hidden>
       <div class="city-hud" aria-label="城市经营数据">
-        <div class="stat"><span class="stat-icon coin" aria-hidden="true"></span><span>钱 <b id="city-cash">600</b></span></div>
-        <div class="stat"><span class="stat-icon person" aria-hidden="true"></span><span>人口 <b id="city-pop">0</b></span></div>
-        <div class="stat income"><span class="stat-icon coins" aria-hidden="true"></span><span>收益 <b id="city-income">+0</b><small>/分钟</small></span></div>
-        <button id="city-settings" class="gear" type="button" aria-label="设置">⚙</button>
+        <div class="city-hud-summary">
+          <div class="stat"><span class="stat-icon coin" aria-hidden="true"></span><span class="stat-copy"><span>资金</span><b id="city-cash">600</b></span></div>
+          <button id="city-pop-details" class="stat stat-action" type="button" aria-label="查看人口明细" aria-describedby="city-pop" aria-haspopup="dialog"><span class="stat-icon person" aria-hidden="true"></span><span class="stat-copy"><span>总人口</span><b id="city-pop">0</b></span></button>
+          <button id="city-income-details" class="stat stat-action" type="button" aria-label="查看收益明细" aria-describedby="city-income" aria-haspopup="dialog"><span class="stat-icon coins" aria-hidden="true"></span><span class="stat-copy"><span>收益 <small>／分钟</small></span><b id="city-income">+0</b></span></button>
+          <button id="city-settings" class="gear" type="button" aria-label="设置">⚙</button>
+        </div>
+        <button id="city-local-pop-details" class="city-region-status" type="button" aria-haspopup="dialog">
+          <span class="city-region-name">当前区域 <b id="city-view-region">桂荫里</b></span><span>本区人口 <b id="city-view-pop">0</b></span>
+        </button>
       </div>
       <div class="city-stage">
         <canvas id="city-map" aria-label="可双指缩放的城镇地图" tabindex="0"></canvas>
         <button id="city-home" class="city-home" type="button" aria-label="返回首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
         <div id="placement-bar" class="map-note" hidden>
-          <span id="placement-note"></span><button id="cancel-placement" type="button" class="text-button">取消</button>
+          <span id="placement-note" role="status"></span>
+          <button id="rotate-placement" type="button" class="text-button" data-sfx="switch" hidden>旋转 90°</button>
+          <button id="cancel-placement" type="button" class="text-button">取消</button>
         </div>
         <button type="button" id="resume-city-build" class="map-note map-note--pending" hidden>继续施工</button>
         <div id="city-toast" class="city-toast" role="status" hidden></div>
@@ -50,6 +57,7 @@
         <span>已搭 <b id="build-progress">0/0</b></span>
         <span>精度 <b id="build-accuracy">0%</b></span>
         <span>失误 <b id="build-misses">0/3</b></span>
+        <small class="build-requirement" id="bridge-build-requirement" hidden></small>
       </div>
       <div class="build-stage">
         <button class="release-area" type="button" id="release-piece" aria-label="释放当前拼片"><canvas id="build-board" aria-hidden="true"></canvas></button>

@@ -46,11 +46,11 @@ const mapPlan = {
   phoneDistricts: true,
   markCrossings: true,
   regions: [
-    { id: 0, name: '起始城区', view: [11.5, 53.5], marker: [9.2, 54] },
-    { id: 1, name: '东渡新区', view: [23.5, 43.5], marker: [25.4, 44] },
-    { id: 2, name: '西岸新区', view: [9, 30.5], marker: [6.2, 31] },
-    { id: 3, name: '柳湾新区', view: [27.5, 26.5], marker: [28.3, 29] },
-    { id: 4, name: '北郭新区', view: [17, 8], marker: [21.1, 15] },
+    { id: 0, name: '桂荫里', view: [11.5, 53.5], marker: [9.2, 54] },
+    { id: 1, name: '东渡埠', view: [23.5, 43.5], marker: [25.4, 44] },
+    { id: 2, name: '西桥市', view: [9, 30.5], marker: [6.2, 31] },
+    { id: 3, name: '烟柳湾', view: [27.5, 26.5], marker: [28.3, 29] },
+    { id: 4, name: '北郭坊', view: [17, 8], marker: [21.1, 15] },
   ],
   plots: [
     { region: 0, x: 2, y: 51, w: 4, h: 2 },

@@ -373,19 +373,35 @@ p, h1, h2, h3 { margin: 0; }
 }
 .settings-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .settings-actions > .game-button { display:grid; place-items:center; min-width:0; min-height:58px; padding:6px 4px; font-size:clamp(1.1rem,5.2cqi,1.35rem); }
-.music-option svg { width:29px; height:29px; fill:none; stroke:currentColor; stroke-width:2.1; stroke-linecap:round; stroke-linejoin:round; }
-.music-option[aria-checked="true"] .music-slash { display:none; }
+.settings-actions > [data-action="reset"] { grid-column: 1 / -1; }
+.settings-actions > [role="switch"] { display: flex; justify-content: center; align-items: center; gap: 6px; }
+.settings-actions [role="switch"] svg { width:29px; height:29px; fill:none; stroke:currentColor; stroke-width:2.1; stroke-linecap:round; stroke-linejoin:round; }
+.settings-actions [aria-checked="true"] .audio-slash { display:none; }
+.settings-volume { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 5px; min-width:0; padding:2px 3px 4px; font-size:.9rem; }
+.settings-volume output { font-variant-numeric:tabular-nums; }
+.settings-volume input { grid-column:1 / -1; width:100%; min-width:0; height:36px; margin:0; accent-color:#57733c; touch-action:pan-y; }
+.settings-volume input:focus-visible { outline:2px solid #0d6571; outline-offset:1px; }
 .city-screen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .city-hud, .city-nav { position: relative; z-index: 2; display: flex; align-items: center; background: radial-gradient(at 60% 0%, #fff4dc, #f3dab0); border: 4px double #83552e; }
-.city-hud { gap: 3px; padding: max(5px, env(safe-area-inset-top)) 4px 4px 6px; min-height: 48px; }
-.stat { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; min-width: 0; font-size: clamp(.70rem, 3.24vw, 1rem); font-size: clamp(.70rem, 3.24cqi, 1rem); font-weight: 700; font-variant-numeric: tabular-nums; border-right: 1px solid #c0925d75; }
-.stat:nth-child(3) { border-right: none; }
+.city-hud { display: grid; padding: max(3px, env(safe-area-inset-top)) 6px 4px; }
+.city-hud-summary { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1fr) minmax(0, 1.25fr) auto; align-items: center; gap: 3px; }
+.stat { min-height: 43px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 4px; white-space: nowrap; color: var(--ink); font: 400 .84rem/1.12 var(--reading); font-variant-numeric: tabular-nums; }
+.stat-copy { display: grid; min-width: 0; gap: 2px; }
+.stat-copy > b { overflow: hidden; text-overflow: ellipsis; font-size: 1rem; }
+.stat-action { background: #fff0d15e; border: 1px solid #b4885566; border-radius: 4px; text-align: left; }
+.stat-action, .city-region-status, .ledger-group > summary, .catalog-card { -webkit-tap-highlight-color: transparent; }
+.stat-action .stat-copy > span::after { content: '›'; color: #86673a; margin-inline-start: .3em; }
+.stat-action:active, .city-region-status:active { background: #e6d9ad; }
 .stat-icon { flex: none; display: inline-block; width: 17px; height: 20px; background-position: center; background-size: contain; background-repeat: no-repeat; }
 .coin { background-image: var(--coin); }
 .person { background-image: var(--person); }
 .coins { background-image: var(--coins); }
 .stat small { font-size: .78em; }
 .stat b { color: #3f4e24; }
+.city-region-status { min-height: 34px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 7px; margin-top: 4px; border: 1px solid #b79154; border-radius: 3px; background: #e9eac7; color: #504b2c; text-align: left; font: 400 .84rem/1.2 var(--reading); }
+.city-region-name { min-width: 0; }
+.city-region-status b { color: #35502b; }
+.city-region-status > span:last-child { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gear { flex: 0 0 35px; height: 38px; padding: 0; border: 0; background: transparent; color: #543919; font-size: 24px; }
 .city-stage { position: relative; min-height: 0; background: #268b92; }
 #city-map { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }
@@ -393,6 +409,8 @@ p, h1, h2, h3 { margin: 0; }
 .city-home svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 1px 2px #263d2dcc); }
 .city-home:active { transform:translateX(-2px); }
 #placement-bar { top:62px; }
+#placement-bar .text-button { flex:none; min-height:44px; white-space:nowrap; }
+#rotate-placement { padding-inline:9px; border:1px solid #a5854f; border-radius:4px; background:#e8e7bd; }
 .city-nav { gap: 9px; padding: 8px 9px max(8px,env(safe-area-inset-bottom)); }
 .city-nav button { flex: 1; padding-inline: 5px; }
 .city-nav .nav-primary { flex: 1.65; }
@@ -401,6 +419,8 @@ p, h1, h2, h3 { margin: 0; }
 .text-button { border: 0; padding: 4px 6px; color: #2f5628; background: none; font-weight: 700; }
 .city-toast { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); width: max-content; padding: 7px 11px; z-index: 3; background: #473221ef; color: #fff7dc; border-radius: 4px; }
 .drawer-backdrop { position: absolute; inset: 0; z-index: 10; background: #17292275; display: grid; align-items: end; padding: 8px 6px max(8px,env(safe-area-inset-bottom)); }
+.drawer-backdrop--placement { background:#17292240; }
+.drawer-backdrop--above { align-items:start; padding-top:max(8px,env(safe-area-inset-top)); }
 .game-drawer { display: grid; grid-template-rows: auto minmax(0,1fr); max-height: min(81%, 660px); min-height: 0; background: radial-gradient(at 25% 0%, #fff5df, #f5deb8); border: 5px double #8a542c; box-shadow: 0 4px 22px #231c1683; }
 .drawer-head { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid #b88852; }
 .drawer-head h2 { font: 400 1.55rem/1.15 var(--display); }
@@ -411,19 +431,62 @@ p, h1, h2, h3 { margin: 0; }
 .drawer-body :is(strong,b,h2,h3,button) { -webkit-text-stroke:0; }
 .drawer-body .warning { color: #9a381f; }
 .drawer-body .ok { color: #426327; }
+.ledger-total { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding: 9px 10px; border: 1px solid #b38a51; border-radius: 4px; background: #f0eac8; color: #3c502b; }
+.ledger-total strong { text-align: right; }
+.ledger-groups { display: grid; gap: 6px; }
+.ledger-group { border: 1px solid #c29859; border-radius: 4px; background: #fff1d7; }
+.ledger-group--current { border-color: #7f8752; }
+.ledger-group > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 9px; align-items: center; gap: 7px; min-height: 43px; padding: 6px 9px; cursor: pointer; list-style: none; }
+.ledger-group > summary:active { background: #f0e4bc; }
+.ledger-group > summary::-webkit-details-marker { display: none; }
+.ledger-group > summary::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
+.ledger-group[open] > summary::after { transform: rotate(45deg); }
+.ledger-district { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 6px; }
+.ledger-district b { font-family: var(--display); font-weight: 400; }
+.ledger-district small { color: #4c622e; font-size: .73rem; }
+.ledger-group strong { color: #3c502b; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ledger-sources { list-style: none; margin: 0; padding: 0 9px; }
+.ledger-sources li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 42px; padding: 6px 0; border-top: 1px solid #bf965945; }
+.ledger-sources small { display: block; margin-top: 2px; color: #765a36; font-size: .73rem; }
+.drawer-body .ledger-empty { margin: 0 9px; padding: 8px 0; border-top: 1px solid #bf965945; color: #765a36; font-size: .88rem; }
 .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .action-row > button { flex: 1 1 auto; }
 .tabs { display: flex; gap: 5px; margin-bottom: 10px; }
 .tabs button { flex: 1; }
 .catalog-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
 .catalog-card { display: grid; justify-items: center; grid-template-rows: auto minmax(57px, 1fr) auto; gap: 5px; padding: 6px 2px; color: var(--ink); background: #fff0cf; border: 1px solid #a87b48; border-radius: 2px; font:400 .82rem/1.4 var(--reading); text-align: center; }
-.catalog-card[aria-pressed="true"] { background: #edf0c9; border: 2px solid #4a692a; padding: 5px 1px; }
 .catalog-card b { font: 400 1rem/1.18 var(--display); }
 .catalog-card img { display: block; height: 61px; width: 100%; object-fit: contain; image-rendering: auto; }
-.catalog-details, .region-list { margin-top: 10px; padding-top: 9px; border-top: 1px solid #be8a51; }
-.catalog-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.catalog-heading strong { font:400 1.15rem/1.3 var(--display); }
-.catalog-heading > span { font-size:.9rem; white-space:nowrap; }
+.region-list { margin-top: 10px; padding-top: 9px; border-top: 1px solid #be8a51; }
+.catalog-detail-dialog {
+  width: min(390px, calc(100% - 28px));
+  width: min(390px, calc(100cqi - 28px));
+  max-height: calc(100% - 28px);
+  padding: 0;
+  color: var(--ink);
+  background: radial-gradient(at 25% 0%, #fff5df, #f5deb8);
+  border: 5px double #8a542c;
+  box-shadow: 0 6px 24px #231c1683;
+  overscroll-behavior: contain;
+}
+.catalog-detail-dialog::backdrop { background: #17292290; }
+.catalog-detail-dialog .drawer-head { padding: 10px 13px; }
+.catalog-detail-body { display: grid; gap: 8px; padding: 12px 13px 14px; }
+.catalog-detail-facts { display: flex; flex-wrap: wrap; gap: 5px 12px; font-size: .92rem; }
+.catalog-detail-facts strong { color: #5e4122; -webkit-text-stroke: .16px currentColor; }
+.placement-orientation { display:grid; gap:5px; margin-block:4px 9px; color:#634926; }
+.orientation-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.orientation-options button { display:flex; justify-content:center; align-items:center; gap:7px; min-height:44px; padding:5px 4px; border:1px solid #b79154; border-radius:4px; color:inherit; background:#fff0cf; font:inherit; white-space:nowrap; }
+.orientation-options button[aria-pressed="true"] { border:2px solid #52723f; background:#e2e9c5; color:#2e502c; }
+.orientation-grid { display:block; --cell:7px; box-sizing:content-box; flex:none; width:calc(var(--grid-w) * var(--cell)); height:calc(var(--grid-h) * var(--cell)); border:1px solid currentColor; background:repeating-linear-gradient(90deg,transparent 0 calc(var(--cell) - 1px),currentColor calc(var(--cell) - 1px) var(--cell)), repeating-linear-gradient(0deg,transparent 0 calc(var(--cell) - 1px),currentColor calc(var(--cell) - 1px) var(--cell)); opacity:.85; }
+.influence-preview { margin-block:7px; padding:6px 8px; border-inline-start:3px solid #b08341; background:#f6e7be; color:#5e4829; }
+.influence-preview > p { margin:0; }
+.influence-preview > p + p { margin-top:3px; }
+.influence-values { display:flex; flex-wrap:wrap; gap:3px 14px; }
+.influence-values > span { white-space:nowrap; }
+.influence-values strong { font:600 .95em system-ui,sans-serif; }
+.catalog-detail-body .building-effect { margin: 0; }
+.catalog-detail-body .building-effect p { font-size: .88rem; }
 .quality-benefits { width:100%; border-collapse:collapse; margin:4px 0 7px; font-size:.95rem; }
 .quality-benefits th, .quality-benefits td { padding:6px 4px; text-align:right; }
 .quality-benefits th:first-child { text-align:left; }
@@ -473,6 +536,7 @@ p, h1, h2, h3 { margin: 0; }
 .build-head .gear { margin-left:auto; }
 .build-stats { display: grid; grid-template-columns: repeat(3,1fr); padding: 8px 0; text-align: center; border-block: 1px solid #bb8f56; font-size: .88rem; font-variant-numeric: tabular-nums; }
 .build-stats span + span { border-left: 1px solid #be8b50; }
+.build-requirement { grid-column:1 / -1; padding:5px 5px 0; color:#674e2b; }
 .build-stage { position: relative; min-height: 0; margin-top: 7px; }
 .release-area { display: block; width: 100%; height: 100%; padding: 0; border: 1px solid #c1925c70; background: #ffefce88; touch-action: manipulation; }
 #build-board { display: block; width: 100%; height: 100%; }
@@ -770,16 +834,23 @@ p, h1, h2, h3 { margin: 0; }
     </section>
     <section id="city-screen" class="screen city-screen" aria-label="城市营造" hidden>
       <div class="city-hud" aria-label="城市经营数据">
-        <div class="stat"><span class="stat-icon coin" aria-hidden="true"></span><span>钱 <b id="city-cash">600</b></span></div>
-        <div class="stat"><span class="stat-icon person" aria-hidden="true"></span><span>人口 <b id="city-pop">0</b></span></div>
-        <div class="stat income"><span class="stat-icon coins" aria-hidden="true"></span><span>收益 <b id="city-income">+0</b><small>/分钟</small></span></div>
-        <button id="city-settings" class="gear" type="button" aria-label="设置">⚙</button>
+        <div class="city-hud-summary">
+          <div class="stat"><span class="stat-icon coin" aria-hidden="true"></span><span class="stat-copy"><span>资金</span><b id="city-cash">600</b></span></div>
+          <button id="city-pop-details" class="stat stat-action" type="button" aria-label="查看人口明细" aria-describedby="city-pop" aria-haspopup="dialog"><span class="stat-icon person" aria-hidden="true"></span><span class="stat-copy"><span>总人口</span><b id="city-pop">0</b></span></button>
+          <button id="city-income-details" class="stat stat-action" type="button" aria-label="查看收益明细" aria-describedby="city-income" aria-haspopup="dialog"><span class="stat-icon coins" aria-hidden="true"></span><span class="stat-copy"><span>收益 <small>／分钟</small></span><b id="city-income">+0</b></span></button>
+          <button id="city-settings" class="gear" type="button" aria-label="设置">⚙</button>
+        </div>
+        <button id="city-local-pop-details" class="city-region-status" type="button" aria-haspopup="dialog">
+          <span class="city-region-name">当前区域 <b id="city-view-region">桂荫里</b></span><span>本区人口 <b id="city-view-pop">0</b></span>
+        </button>
       </div>
       <div class="city-stage">
         <canvas id="city-map" aria-label="可双指缩放的城镇地图" tabindex="0"></canvas>
         <button id="city-home" class="city-home" type="button" aria-label="返回首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
         <div id="placement-bar" class="map-note" hidden>
-          <span id="placement-note"></span><button id="cancel-placement" type="button" class="text-button">取消</button>
+          <span id="placement-note" role="status"></span>
+          <button id="rotate-placement" type="button" class="text-button" data-sfx="switch" hidden>旋转 90°</button>
+          <button id="cancel-placement" type="button" class="text-button">取消</button>
         </div>
         <button type="button" id="resume-city-build" class="map-note map-note--pending" hidden>继续施工</button>
         <div id="city-toast" class="city-toast" role="status" hidden></div>
@@ -800,6 +871,7 @@ p, h1, h2, h3 { margin: 0; }
         <span>已搭 <b id="build-progress">0/0</b></span>
         <span>精度 <b id="build-accuracy">0%</b></span>
         <span>失误 <b id="build-misses">0/3</b></span>
+        <small class="build-requirement" id="bridge-build-requirement" hidden></small>
       </div>
       <div class="build-stage">
         <button class="release-area" type="button" id="release-piece" aria-label="释放当前拼片"><canvas id="build-board" aria-hidden="true"></canvas></button>
@@ -870,11 +942,11 @@ const mapPlan = {
   phoneDistricts: true,
   markCrossings: true,
   regions: [
-    { id: 0, name: '起始城区', view: [11.5, 53.5], marker: [9.2, 54] },
-    { id: 1, name: '东渡新区', view: [23.5, 43.5], marker: [25.4, 44] },
-    { id: 2, name: '西岸新区', view: [9, 30.5], marker: [6.2, 31] },
-    { id: 3, name: '柳湾新区', view: [27.5, 26.5], marker: [28.3, 29] },
-    { id: 4, name: '北郭新区', view: [17, 8], marker: [21.1, 15] },
+    { id: 0, name: '桂荫里', view: [11.5, 53.5], marker: [9.2, 54] },
+    { id: 1, name: '东渡埠', view: [23.5, 43.5], marker: [25.4, 44] },
+    { id: 2, name: '西桥市', view: [9, 30.5], marker: [6.2, 31] },
+    { id: 3, name: '烟柳湾', view: [27.5, 26.5], marker: [28.3, 29] },
+    { id: 4, name: '北郭坊', view: [17, 8], marker: [21.1, 15] },
   ],
   plots: [
     { region: 0, x: 2, y: 51, w: 4, h: 2 },
@@ -1742,11 +1814,12 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     精良: { minAccuracy: 80, population: 1.5, income: 1.15, pavilion: .15 },
     精品: { minAccuracy: 95, population: 2, income: 1.30, pavilion: .20 },
   };
+  const bridgeMinAccuracy = qualityScale.精良.minAccuracy;
   const ECONOMY_VERSION = 2;
   const FOOTPRINT_VERSION = 3;
   const START_CASH = 600;
-  const defaultLandPrices = [0, 540, 1350, 2700, 5400];
-  const defaultIncomeTargets = [0, 60, 150, 300, 600];
+  const defaultLandPrices = [0, 700, 1800, 3600, 7200];
+  const defaultIncomeTargets = [0, 100, 250, 500, 1000];
   const freeStarterTypes = new Set(['house1', 'produce', 'pavilion']);
   const EPSILON = .000001;
 
@@ -1835,6 +1908,20 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       return [type, artwork ? Object.freeze({ ...entry, pieces: cells.length }) : entry];
     })));
 
+    function canRotate(type) {
+      const entry = catalog[type];
+      return Boolean(entry && entry.kind !== 'bridge' && entry.w !== entry.h);
+    }
+
+    function footprint(type, rotation) {
+      const { w, h } = catalog[type];
+      return rotation === 90 ? { w: h, h: w } : { w, h };
+    }
+
+    function moveFee(type) {
+      return (catalog[type]?.cost ?? 0) * 3 / 10;
+    }
+
     function blueprintFor(type, kind) {
       return layouts[type]?.[kind === 'upgrade' ? 'upgrade' : 'full'];
     }
@@ -1891,8 +1978,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         state.qualified = initialQualification.map((qualified, id) =>
           qualified || state.owned[id] || Boolean(saved.qualified?.[id]));
         state.qualificationProgress = state.qualified.map((qualified, id) => {
-          const progress = saved.qualificationProgress?.[id];
           if (qualified) return qualificationSeconds;
+          // Partial time at an older, lower revenue target cannot certify a higher target.
+          const recordedTarget = saved.qualificationTargets?.[id] ?? plan.incomeTargets?.[id];
+          if (!Number.isFinite(recordedTarget) || recordedTarget < incomeTargets[id]) return 0;
+          const progress = saved.qualificationProgress?.[id];
           return Number.isFinite(progress) ? Math.max(0, Math.min(progress, qualificationSeconds)) : 0;
         });
         const pending = saved.pending;
@@ -1912,8 +2002,8 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         state.savedAt = saved.savedAt ?? null;
         state.started = saved.started ?? Boolean(saved.savedAt);
         for (const site of [...state.buildings, ...(state.pending ? [state.pending] : [])]) {
-          if (!/^house[123]$/.test(site.type) && site.type !== 'produce') continue;
-          const {w, h} = catalog[site.type];
+          if (!/^house[123]$/.test(site.type) && site.type !== 'produce' && !canRotate(site.type)) continue;
+          const {w, h} = footprint(site.type, site.rotation);
           if (site.w !== w || site.h !== h) { site.w = w; site.h = h; migratedFootprints = true; }
         }
         if (saved.footprintVersion !== FOOTPRINT_VERSION) migratedFootprints = true;
@@ -1929,7 +2019,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     function save() {
       try {
         state.savedAt = clock();
-        store?.setItem(key, JSON.stringify(state));
+        store?.setItem(key, JSON.stringify({ ...state, qualificationTargets: incomeTargets }));
       } catch {
         // Keep this session playable when browser storage is unavailable.
       }
@@ -1952,13 +2042,20 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       return active;
     }
 
+    function hasBridgeAccess(id) {
+      const active = activeRegions();
+      return plan.bridges.some(({from, to}, index) => state.bridges[index]
+        && ((to === id && active[from]) || (from === id && active[to])));
+    }
+
     const qualityOf = site => qualityScale[site.quality] || qualityScale.普通;
 
-    function summary() {
-      const active = activeRegions();
+    function cityEconomy(active, sites, includeContributions) {
       const regionPopulation = Array(regionCount).fill(0);
       const regionIncome = Array(regionCount).fill(0);
-      const buildings = state.buildings.filter(site => active[site.region]);
+      const contributions = includeContributions
+        ? plan.regions.map(() => ({population: [], income: []})) : null;
+      const buildings = sites.filter(site => active[site.region]);
       const pavilions = buildings.filter(site => catalog[site.type].populationInfluence);
       for (const site of buildings) {
         const population = catalog[site.type].population || 0;
@@ -1968,7 +2065,9 @@ function placeSongTownSprite(item, rectangles, options = {}) {
           if (source.region !== site.region || distance(site, source) > influenceRadius) continue;
           bonus = Math.max(bonus, qualityOf(source).pavilion);
         }
-        regionPopulation[site.region] += Math.floor(population * qualityOf(site).population * (1 + bonus) + EPSILON);
+        const amount = Math.floor(population * qualityOf(site).population * (1 + bonus) + EPSILON);
+        regionPopulation[site.region] += amount;
+        contributions?.[site.region].population.push({site, amount});
       }
       const operating = buildings.filter(site => catalog[site.type].income > 0
         && regionPopulation[site.region] >= catalog[site.type].minPopulation);
@@ -1984,8 +2083,17 @@ function placeSongTownSprite(item, rectangles, options = {}) {
           }
         }
         const bonus = Object.values(received).reduce((sum, value) => sum + value, 0);
-        regionIncome[site.region] += entry.income * qualityOf(site).income * (1 + bonus);
+        const amount = entry.income * qualityOf(site).income * (1 + bonus);
+        regionIncome[site.region] += amount;
+        contributions?.[site.region].income.push({site, amount});
       }
+      return {regionPopulation, regionIncome, contributions, buildingCount: buildings.length};
+    }
+
+    function summary({includeContributions = false} = {}) {
+      const active = activeRegions();
+      const {regionPopulation, regionIncome, contributions, buildingCount} =
+        cityEconomy(active, state.buildings, includeContributions);
       const population = regionPopulation.reduce((sum, value) => sum + value, 0);
       const income = regionIncome.reduce((sum, value) => sum + value, 0);
       const regions = plan.regions.map(region => ({
@@ -2001,8 +2109,44 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         qualificationSeconds,
       }));
       const openRegions = active.filter(Boolean).length;
-      return { cash: state.cash, population, income, regionPopulation, regionIncome, active, regions,
-        owned: [...state.owned], openRegions, buildingCount: buildings.length };
+      return { cash: state.cash, population, income, regionPopulation, regionIncome, active, regions, contributions,
+        owned: [...state.owned], openRegions, buildingCount };
+    }
+
+    function influencePreview(type, site, {sourceId} = {}) {
+      const entry = catalog[type];
+      if (!(entry?.influence || entry?.populationInfluence) || !site) return null;
+      const {x, y, w, h, region} = site;
+      if (![x, y, w, h, region].every(Number.isInteger) || w < 1 || h < 1) return null;
+      const original = sourceId === undefined ? null : state.buildings.find(item => item.id === Number(sourceId));
+      if (sourceId !== undefined && original?.type !== type) return null;
+      const active = activeRegions();
+      const inactive = {radius: influenceRadius, active: false, income: 0, population: 0, affected: []};
+      if (!active[region]) return inactive;
+
+      const source = {type, x, y, w, h, region, quality: original?.quality ?? '普通'};
+      const neighbors = state.buildings.filter(item => item !== original && item.region === region);
+      const before = cityEconomy(active, neighbors, true).contributions[region];
+      const forecast = cityEconomy(active, [...neighbors, source], true);
+      if (forecast.regionPopulation[region] < entry.minPopulation) return inactive;
+      const after = forecast.contributions[region];
+
+      function increases(field) {
+        const previous = new Map(before[field].map(({site, amount}) => [site, amount]));
+        return after[field].flatMap(({site, amount}) => {
+          const change = amount - (previous.get(site) ?? 0);
+          return site !== source && change > EPSILON ? [{site, amount: change}] : [];
+        });
+      }
+
+      const population = increases('population');
+      const income = increases('income');
+      // A pavilion can reopen shops beyond its radius through district population.
+      const direct = entry.populationInfluence ? population : income;
+      const affected = direct.filter(({site}) => distance(source, site) <= influenceRadius)
+        .map(({site, amount}) => ({site, population: entry.populationInfluence ? amount : 0, income: entry.influence ? amount : 0}));
+      const total = changes => changes.reduce((sum, change) => sum + change.amount, 0);
+      return {radius: influenceRadius, active: true, income: total(income), population: total(population), affected};
     }
 
     function updateQualifications(income, elapsed = 0) {
@@ -2063,43 +2207,57 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       return !state.firstBuildUsed && freeStarterTypes.has(type);
     }
 
-    function canPlace(type, x, y) {
+    function canPlace(type, x, y, rotation = 0) {
       const entry = catalog[type];
       if (!entry || entry.kind === 'bridge') return fail('请选择可摆放的建筑。');
       if (state.pending) return fail('请先结束当前施工。');
+      if (rotation !== 0 && (rotation !== 90 || !canRotate(type))) {
+        return fail('这种建筑不支持所选方向。');
+      }
       const city = summary();
-      const site = placementSite(type, { x, y, w: entry.w, h: entry.h }, city.active);
+      const site = placementSite(type, { x, y, ...footprint(type, rotation), rotation }, city.active);
       if (!site.ok) return site;
       if (city.regionPopulation[site.region] < entry.minPopulation) {
-        return fail(`本区需达 ${entry.minPopulation} 人才能建造${entry.label}。`);
+        return {...site, ...fail(`本区需达 ${entry.minPopulation} 人才能建造${entry.label}。`)};
       }
       const free = canStartFree(type);
       const cost = free ? 0 : entry.cost;
-      if (!fundsFor(cost)) return fail(`资金不足，需 ${cost} 钱。`);
+      if (!fundsFor(cost)) return {...site, ...fail(`资金不足，需 ${cost} 钱。`)};
       return { ...site, cost, free };
     }
 
-    function canMove(id, x, y) {
+    function canMove(id, x, y, rotation) {
       if (state.pending) return fail('请先结束当前施工。');
       const building = state.buildings.find(site => site.id === Number(id));
       if (!building) return fail('请选择可移动的建筑。');
       const active = activeRegions();
       if (!active[building.region]) return fail('建筑所在城区失联，恢复连通后才能移动。');
-      const site = placementSite(building.type, { x, y, w: building.w, h: building.h }, active, building.id);
-      return site.ok ? { ...site, building, cost: 0 } : site;
+      const currentRotation = building.rotation ?? 0;
+      const nextRotation = rotation ?? currentRotation;
+      if (![0, 90].includes(nextRotation) || (nextRotation !== currentRotation && !canRotate(building.type))) {
+        return fail('这种建筑不支持所选方向。');
+      }
+      const size = nextRotation === currentRotation
+        ? { w: building.w, h: building.h } : footprint(building.type, nextRotation);
+      const site = placementSite(building.type, { x, y, ...size, rotation: nextRotation }, active, building.id);
+      if (!site.ok) return site;
+      const moved = building.x !== x || building.y !== y || currentRotation !== nextRotation;
+      const fee = moved ? moveFee(building.type) : 0;
+      if (!fundsFor(fee)) return {...site, ...fail(`资金不足，拆迁费需 ${fee} 钱。`), fee};
+      return { ...site, building, moved, fee, cost: fee };
     }
 
-    function move(id, x, y) {
-      const site = canMove(id, x, y);
+    function move(id, x, y, rotation) {
+      const site = canMove(id, x, y, rotation);
       if (!site.ok) return site;
-      const { building, region } = site;
-      const moved = building.x !== x || building.y !== y;
+      const { building, w, h, region, moved, fee } = site;
       if (moved) {
-        Object.assign(building, { x, y, region });
+        charge(fee);
+        Object.assign(building, { x, y, w, h, region, rotation: site.rotation });
         updateQualifications(summary().income);
         save();
       }
-      return { ok: true, building, moved, cost: 0 };
+      return { ok: true, building, moved, fee, cost: fee };
     }
 
     function begin(type, site, details) {
@@ -2116,11 +2274,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       return { ok: true, pending: state.pending };
     }
 
-    function start(type, x, y) {
-      const placement = canPlace(type, x, y);
+    function start(type, x, y, rotation = 0) {
+      const placement = canPlace(type, x, y, rotation);
       if (!placement.ok) return placement;
       const { w, h, region, cost, free } = placement;
-      return begin(type, { x, y, w, h, region },
+      return begin(type, { x, y, w, h, region, rotation },
         { kind: 'building', price: catalog[type].cost, paid: cost, free });
     }
 
@@ -2160,10 +2318,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       const id = Number(regionId);
       if (!plan.regions[id] || !Number.isInteger(id)) return fail('请选择有效的城区。');
       if (state.owned[id]) return fail('这片土地已购入。');
-      const active = activeRegions();
-      const hasAccess = plan.bridges.some(({ from, to }, i) => state.bridges[i]
-        && ((to === id && active[from]) || (from === id && active[to])));
-      if (!hasAccess) return fail('请先建好通往这片土地的桥梁。');
+      if (!hasBridgeAccess(id)) return fail('请先建好通往这片土地的桥梁。');
       if (!state.qualified[id]) {
         return fail(`全城每分钟收益达到 ${incomeTargets[id]} 钱并连续维持 ${qualificationSeconds} 秒后，才能购地。`);
       }
@@ -2185,11 +2340,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         state.bridges[index] = bridge;
         return { bridge, invested: price };
       }
-      const { type, x, y, w, h, region, quality } = project;
+      const { type, x, y, w, h, region, quality, rotation = 0 } = project;
       const old = project.kind === 'upgrade' ? state.buildings.find(site => site.id === project.targetId) : null;
       const firstPayment = project.free ? 0 : project.price;
       const invested = (old ? old.invested ?? catalog[old.type].cost : 0) + firstPayment;
-      const building = { id: old?.id ?? state.nextId++, type, x, y, w, h, region, quality, invested };
+      const building = { id: old?.id ?? state.nextId++, type, x, y, w, h, region, quality, invested, rotation };
       if (old) state.buildings[state.buildings.indexOf(old)] = building;
       else state.buildings.push(building);
       return { building, invested };
@@ -2201,7 +2356,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       if (project.failed) return fail('当前工程已中断。');
       if (!Number.isFinite(offset)) return fail('落点无效。');
       const error = Math.abs(offset);
-      const points = error <= .05 ? 10 : error <= .15 ? 8 : error <= .30 ? 6 : 0;
+      const points = error <= .05 ? 10 : error <= .13 ? 8 : error <= .27 ? 6 : 0;
       const grade = points === 10 ? 'perfect' : points === 8 ? 'normal' : points === 6 ? 'pass' : 'miss';
       const gradeLabel = { perfect: '完美', normal: '良好', pass: '及格', miss: '不及格' }[grade];
       project.attempts += 1;
@@ -2214,18 +2369,24 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       project.quality = project.score * 100 >= maximum * qualityScale.精品.minAccuracy ? '精品'
         : project.score * 100 >= maximum * qualityScale.精良.minAccuracy ? '精良' : '普通';
 
-      const completed = project.placed >= project.total;
+      const allPlaced = project.placed >= project.total;
+      if (allPlaced && project.kind === 'bridge' && project.score * 100 < maximum * bridgeMinAccuracy) {
+        project.failed = true;
+        project.failureReason = 'bridge-quality';
+      }
+      const completed = allPlaced && !project.failed;
       const result = completed ? complete(project) : {};
       if (completed) updateQualifications(summary().income);
       save();
       return { ok: true, grade, gradeLabel, points, accepted: points > 0, completed,
-        failed: project.failed, exhausted: project.failed && project.continued,
+        failed: project.failed, exhausted: project.failed && (project.continued || Boolean(project.failureReason)),
         pending: state.pending, quality: project.quality, accuracy: project.accuracy, ...result };
     }
 
     function continueBuild() {
       const project = state.pending;
       if (!project?.failed) return fail('当前没有等待续建的工程。');
+      if (project.failureReason === 'bridge-quality') return fail('桥梁精度未达标，请重新开工。');
       if (project.continued) return fail('这项工程已经使用过续建机会。');
       const price = project.continueCost;
       if (!fundsFor(price)) return fail(`续建需 ${price} 钱，现有收入会继续结算。`);
@@ -2251,14 +2412,19 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       const next = catalog[building?.type]?.upgrade;
       if (!next) return fail('请选择可升层的一层或两层民居。');
       if (building.quality !== '精品') return fail('只有精品民居可以升层。');
-      if (!activeRegions()[building.region]) return fail('城区恢复连通后才能升级。');
+      const active = activeRegions();
+      if (!active[building.region]) return fail('城区恢复连通后才能升级。');
       const price = catalog[next].cost - catalog[building.type].cost;
       if (!fundsFor(price)) return fail(`升层需补差价 ${price} 钱。`);
-      const {w, h} = catalog[next];
+      const rotation = building.rotation ?? 0;
+      const {w, h} = footprint(next, rotation);
+      const xs = w > building.w ? [building.x, building.x - (w - building.w)] : [building.x];
       const ys = h > building.h ? [building.y - (h - building.h), building.y] : [building.y];
       for (const y of ys) {
-        const site = placementSite(next, {x:building.x, y, w, h}, activeRegions(), building.id);
-        if (site.ok) return {...site, next, price, building};
+        for (const x of xs) {
+          const site = placementSite(next, {x, y, w, h, rotation}, active, building.id);
+          if (site.ok) return {...site, next, price, building};
+        }
       }
       return fail('升层需要同一地块内相邻空地，不能覆盖其他建筑。');
     }
@@ -2266,8 +2432,8 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     function startUpgrade(id) {
       const site = canUpgrade(id);
       if (!site.ok) return site;
-      const {next, price, building, x, y, w, h, region} = site;
-      return begin(next, {x, y, w, h, region},
+      const {next, price, building, x, y, w, h, region, rotation} = site;
+      return begin(next, {x, y, w, h, region, rotation},
         {kind:'upgrade', targetId:building.id, price, paid:price, free:false});
     }
 
@@ -2310,8 +2476,8 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     readSave();
     if (migratedEconomy || migratedFootprints) save();
     updateQualifications(summary().income);
-    return { state, catalog, summary, blueprintFor, qualityPreview, canStartFree, canPlace, start, startBridge, buyRegion, drop, continueBuild,
-      abandon, remove, canUpgrade, startUpgrade, tick, reset, beginSession, canMove, move, replaceBridge };
+    return { state, catalog, summary, blueprintFor, qualityPreview, influencePreview, canRotate, footprint, canStartFree, canPlace, start, startBridge, bridgeMinAccuracy, buyRegion, drop, continueBuild,
+      abandon, remove, canUpgrade, startUpgrade, tick, reset, beginSession, canMove, move, moveFee, replaceBridge };
   }
 
   window.SongTownCore = { create };
@@ -2322,7 +2488,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
 (() => {
   'use strict';
 
-  function create({canvas, plan, terrain, art, people, fit, onTap, banks, initialActive, repaintTerrain}) {
+  function create({canvas, plan, terrain, art, people, fit, onTap, banks, initialActive, repaintTerrain, regionAt, onRegionChange}) {
     const ctx = canvas.getContext('2d', {alpha: false});
     const size = {width: 0, height: 0, dpr: 1};
     const insets = terrain.worldInsets || {};
@@ -2367,7 +2533,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     let frame = 0;
     let state = null;
     let placement = null;
+    let influence = null;
+    let populationShortfalls = null;
     let pendingFocus = plan.regions[0].id;
+    let reportCameraRegion = false;
+    let lastWheelAt = -Infinity;
     let active = initialActive ?? new Set([plan.regions[0].id]);
     canvas.style.touchAction = 'none';
 
@@ -2403,6 +2573,8 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       camera.zoom = clamp(Math.min(size.width / (width + 3), size.height / (height + 4)) / base, 1, 4.8);
       [camera.x, camera.y] = region.view || region.marker;
       pendingFocus = null;
+      reportCameraRegion = false;
+      onRegionChange?.(region.id);
       queue();
     }
 
@@ -2579,27 +2751,33 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       }
     }
 
-    function drawBuildings(buildings, scene) {
-      for (const item of buildings) {
-        const assetId = item.type || item.id;
-        if (!art.rects[assetId]) continue;
-        const {width, height, baseInset = .15} = fit({...item, id: assetId}, art.rects, {assetId});
-        const center = item.x + item.w / 2;
-        const baseline = item.y + item.h - baseInset;
-        scene.push({depth:baseline, order:0, paint() {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(item.x, item.y, item.w, item.h);
-          ctx.clip();
-          ctx.fillStyle = '#55402d39';
-          ctx.beginPath();
-          ctx.ellipse(center + .03, baseline, width * .47, Math.min(.105, baseInset), 0, 0, Math.PI * 2);
-          ctx.fill();
-          if (assetId === 'boat' && !unlocked(item.region)) ctx.filter = 'grayscale(1) brightness(.8)';
-          sprite(assetId, center - width / 2, baseline - height, width, height);
-          ctx.restore();
-        }});
-      }
+    function buildingLayer(item, opacity = 1) {
+      const assetId = item.type || item.id;
+      if (!art.rects[assetId]) return null;
+      const {x, y, w, h} = item;
+      const rotated = item.rotation === 90;
+      const artWidth = rotated ? h : w;
+      const artHeight = rotated ? w : h;
+      const {width, height, baseInset = .15} = fit({id:assetId, w:artWidth, h:artHeight}, art.rects, {assetId});
+      const spriteX = rotated ? x + baseInset + height / 2 : x + w / 2;
+      const spriteTop = rotated ? y + (h - width) / 2 : Math.max(y, y + h - baseInset - height);
+      return {depth:y + h - baseInset, order:0, spriteX, spriteTop, paint() {
+        ctx.save();
+        ctx.globalAlpha *= opacity;
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.translate(x + w / 2, y + h / 2);
+        if (rotated) ctx.rotate(Math.PI / 2);
+        const baseline = artHeight / 2 - baseInset;
+        ctx.fillStyle = '#55402d39';
+        ctx.beginPath();
+        ctx.ellipse(.03, baseline, width * .47, Math.min(.105, baseInset), 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (assetId === 'boat' && !unlocked(item.region)) ctx.filter = 'grayscale(1) brightness(.8)';
+        sprite(assetId, -width / 2, baseline - height, width, height);
+        ctx.restore();
+      }};
     }
 
     function drawPlantings(scene, position) {
@@ -2620,9 +2798,14 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       }
     }
 
-    function highlight(rect, line, fill, scale) {
+    function highlight(rect, line, fill, scale, outline) {
       if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return;
       const {x, y, w = 1, h = 1} = rect;
+      if (outline) {
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.8 / scale;
+        ctx.strokeRect(x + .05, y + .05, w - .1, h - .1);
+      }
       ctx.strokeStyle = line;
       ctx.fillStyle = fill;
       ctx.lineWidth = 1.8 / scale;
@@ -2665,7 +2848,9 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         if (x < -80 || x > size.width + 80 || y < -30 || y > size.height + 30) continue;
         const index = plan.bridges.findIndex(bridge => bridge.to === region.id);
         const adjacent = index >= 0 && unlocked(plan.bridges[index].from);
-        const status = state?.owned?.[region.id] ? '失联' : adjacent ? (bridgeBuilt(index) ? '待购地' : '待建桥') : '未解锁';
+        let status = '未解锁';
+        if (state?.owned?.[region.id]) status = '失联';
+        else if (adjacent) status = bridgeBuilt(index) ? '待购地' : '待建桥';
         const text = region.name + ' · ' + status;
         ctx.font = titleFont;
         const width = ctx.measureText(text).width + 14;
@@ -2681,10 +2866,42 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       }
     }
 
+    function drawClosedLabels(position, labels) {
+      ctx.save();
+      ctx.font = '700 10px "QingNiaoHuaGuangJianFangSong", "Songti SC", SimSun, serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      for (const {spriteX, spriteTop, w} of labels) {
+        const x = position.x + spriteX * position.scale;
+        const top = position.y + spriteTop * position.scale;
+        if (x < 0 || x > size.width || top + position.scale < 0 || top > size.height) continue;
+        const compact = w * position.scale < 14;
+        const width = compact ? 9 : 27;
+        const height = compact ? 9 : 14;
+        const y = Math.max(height / 2 + 1, top - height / 2 + 2);
+        ctx.beginPath();
+        ctx.roundRect(x - width / 2, y - height / 2, width, height, compact ? 4 : 2.5);
+        ctx.fillStyle = '#913f30';
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#ffedc0';
+        ctx.stroke();
+        ctx.fillStyle = '#fff4d7';
+        if (compact) ctx.fillRect(x - 2.35, y - .6, 4.7, 1.2);
+        else ctx.fillText('停业', x, y + .5);
+      }
+      ctx.restore();
+    }
+
     function paint() {
       frame = 0;
       if (!size.width || !size.height) return;
       const position = view();
+      if (reportCameraRegion) {
+        reportCameraRegion = false;
+        const regionId = regionAt?.(Math.floor(camera.x), Math.floor(camera.y));
+        if (regionId >= 0) onRegionChange?.(regionId);
+      }
       const {scale} = position;
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
       ctx.fillStyle = '#258c91';
@@ -2700,17 +2917,49 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       drawGrid(scale, buildings);
       drawBridges(scale);
       const scene = [];
+      const closedLabels = [];
       drawPeople(buildings, scene);
-      drawBuildings(buildings, scene);
+      for (const item of buildings) {
+        if (placement?.exact && placement.valid && placement.buildingId === item.id) continue;
+        const layer = buildingLayer(item);
+        if (!layer) continue;
+        scene.push(layer);
+        if (populationShortfalls?.has(item.id)) {
+          closedLabels.push({spriteX:layer.spriteX, spriteTop:layer.spriteTop, w:item.w});
+        }
+      }
       drawPlantings(scene, position);
       scene.sort((a,b) => a.depth-b.depth || a.order-b.order);
       for (const item of scene) item.paint();
       drawLocked(scale);
       highlight(state?.pending, '#bc7f31', '#d9a65b36', scale);
-      if (placement) highlight(placement, placement.valid ? '#287455' : '#af4938',
-        placement.valid ? '#56a67750' : '#c360504d', scale);
+      if (influence) {
+        if (!placement) highlight(influence.source, '#80dbb1', '#64ba9c16', scale);
+        for (const {site} of influence.affected) {
+          highlight(site, '#ffe193', '#ffde963c', scale, '#654821');
+        }
+      }
+      if (placement) {
+        const stroke = placement.valid ? '#287455' : '#af4938';
+        highlight(placement, stroke, placement.valid ? '#56a67770' : '#c3605060', scale);
+        const {x, y, w, h} = placement;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1 / scale;
+        ctx.beginPath();
+        for (let col = 1; col < w; col += 1) {
+          ctx.moveTo(x + col, y + .05);
+          ctx.lineTo(x + col, y + h - .05);
+        }
+        for (let row = 1; row < h; row += 1) {
+          ctx.moveTo(x + .05, y + row);
+          ctx.lineTo(x + w - .05, y + row);
+        }
+        ctx.stroke();
+        if (placement.valid) buildingLayer(placement, .64)?.paint();
+      }
       ctx.restore();
       drawRegionLabels(position);
+      drawClosedLabels(position, closedLabels);
       canvas.dataset.mapZoom = camera.zoom.toFixed(3);
     }
 
@@ -2733,6 +2982,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       camera.zoom = clamp(zoom, 1, 5.5);
       camera.x = anchor.x + (size.width / 2 - point.x) / (base * camera.zoom);
       camera.y = anchor.y + (size.height / 2 - point.y) / (base * camera.zoom);
+      reportCameraRegion = true;
       queue();
     }
 
@@ -2751,6 +3001,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       if (pointers.size === 1) {
         gesture = {start: point, last: point, moved: false};
       } else {
+        if (!gesture?.moved) window.SongTownSfx?.play('map-pinch');
         const center = pair();
         gesture = {pinch: true, zoom: camera.zoom, span: center.span, anchor: worldPoint(center, view())};
       }
@@ -2765,11 +3016,13 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         return;
       }
       if (!gesture.moved && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 5) return;
+      if (!gesture.moved) window.SongTownSfx?.play('map-drag');
       const {scale} = view();
       camera.x -= (point.x - gesture.last.x) / scale;
       camera.y -= (point.y - gesture.last.y) / scale;
       gesture.last = point;
       gesture.moved = true;
+      reportCameraRegion = true;
       queue();
     });
     function endPointer(event) {
@@ -2798,6 +3051,8 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     listen('wheel', event => {
       if (!size.width) return;
       event.preventDefault();
+      if (event.deltaY && event.timeStamp - lastWheelAt > 180) window.SongTownSfx?.play('map-pinch');
+      lastWheelAt = event.timeStamp;
       const point = local(event);
       const position = view();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1;
@@ -2810,9 +3065,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     resize();
 
     return {
-      draw(nextState, nextPlacement) {
+      draw(nextState, nextPlacement, nextInfluence = null, nextPopulationShortfalls = null) {
         state = nextState;
         placement = nextPlacement;
+        influence = nextInfluence;
+        populationShortfalls = nextPopulationShortfalls;
         const previous = active;
         const first = plan.regions[0].id;
         const reachable = [first];
@@ -2831,6 +3088,10 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       },
       focus,
       resize,
+      screenY({y, h}) {
+        const position = view();
+        return canvas.getBoundingClientRect().top + position.y + (y + h / 2) * position.scale;
+      },
       destroy() {
         controller.abort();
         observer.disconnect();
@@ -2854,24 +3115,324 @@ function placeSongTownSprite(item, rectangles, options = {}) {
 })();
 
 ;
+// sfx.js
+(() => {
+  'use strict';
+
+  const key = 'song-town-sfx-v1';
+  const volumeKey = 'song-town-sfx-volume-v1';
+  const maximumGain = .50;
+  let enabled = true;
+  let volume = .62;
+  const clampVolume = value => Math.max(0, Math.min(1, value));
+  try {
+    enabled = localStorage.getItem(key) !== 'off';
+    const stored = localStorage.getItem(volumeKey);
+    if (stored !== null && Number.isFinite(Number(stored))) volume = clampVolume(Number(stored));
+  } catch { /* Audio still works for this session. */ }
+
+  const note = (frequency, duration, volume, delay = 0, wave = 'sine', end = frequency) =>
+    ({frequency, duration, volume, delay, wave, end});
+  const grain = (frequency, duration, volume, delay = 0, end = frequency, q = .85) =>
+    ({frequency, duration, volume, delay, end, q});
+
+  const sounds = {
+    tap: [note(790, .047, .18, 0, 'triangle', 470), grain(1850, .034, .085)],
+    open: [grain(1650, .105, .13), note(493.88, .09, .11, .027, 'triangle')],
+    close: [grain(1290, .077, .10), note(392, .075, .13, .018, 'triangle', 256)],
+    switch: [note(659.25, .085, .17, 0, 'triangle'), note(987.77, .058, .08, .036)],
+    map: [grain(1060, .062, .095), note(370, .061, .14, 0, 'triangle', 210)],
+    success: [note(523.25, .17, .21, 0, 'triangle'), note(659.25, .17, .18, .079, 'triangle'),
+      note(783.99, .25, .17, .158)],
+    unlock: [note(587.33, .15, .20, 0, 'triangle'), note(880, .19, .18, .080),
+      note(1174.66, .28, .17, .163), note(1760, .19, .06, .163)],
+    error: [note(349, .11, .18, 0, 'triangle', 290), note(233, .16, .16, .062, 'triangle', 185)],
+    pause: [note(440, .092, .14, 0, 'triangle'), note(329.63, .10, .13, .042, 'triangle')],
+    resume: [note(329.63, .088, .13, 0, 'triangle'), note(523.25, .13, .15, .048, 'triangle')],
+    slider: [note(880, .130, .16), note(1320, .1, .07, .026)],
+    'menu-back': [grain(1820, .08, .11, 0, 810), note(466, .09, .14, .028, 'triangle', 286)],
+    'select-term': [note(740, .10, .16), note(1245, .14, .09, .049), grain(2500, .061, .07)],
+    'catalog-open': [grain(2500, .139, .15, 0, 920), grain(1840, .078, .09, .046, 1100), note(440, .08, .10, .063, 'triangle')],
+    blueprint: [grain(2780, .086, .135, 0, 1420), note(687, .05, .11, .024, 'triangle', 429)],
+    'ledger-income': [note(1245, .12, .15, 0, 'triangle'), note(1864, .13, .09, .041), grain(3880, .077, .06)],
+    'ledger-population': [note(392, .12, .18, 0, 'triangle'), note(587, .12, .15, .059), grain(1340, .07, .08)],
+    'map-drag': [grain(1180, .107, .14, 0, 660), grain(570, .072, .09, .022, 450)],
+    'map-pinch': [grain(1400, .091, .12, 0, 820), note(370, .092, .10, .028, 'sine', 510)],
+    placement: [note(355, .11, .29, 0, 'triangle', 151), grain(1240, .077, .18, .014, 750)],
+    'build-free': [grain(720, .08, .20), note(523, .14, .16, .034, 'triangle'), note(784, .17, .12, .093)],
+    'build-start': [note(1109, .09, .14, 0, 'triangle'), grain(1060, .07, .19, .048, 630), note(235, .09, .24, .041, 'triangle', 124)],
+    'build-move': [grain(940, .15, .17, 0, 460), grain(1530, .066, .12, .065, 660), note(270, .081, .18, .097, 'triangle', 125)],
+    'build-upgrade': [note(392, .11, .17, 0, 'triangle'), note(587, .14, .18, .065, 'triangle'), note(880, .22, .12, .132), grain(1030, .061, .13)],
+    'build-drop-wood': [grain(2460, .116, .16, 0, 750), note(425, .111, .15, .010, 'triangle', 130)],
+    'build-drop-stone': [grain(930, .154, .19, 0, 380), note(350, .127, .21, 0, 'triangle', 90), grain(2030, .039, .09)],
+    'build-drop-cloth': [grain(2700, .133, .19, 0, 520, .60), note(349, .085, .09, .033, 'sine', 151)],
+    'build-perfect': [grain(1030, .067, .18, 0, 750), note(270, .089, .25, 0, 'triangle', 113),
+      note(880, .16, .19, .038), note(1318.5, .18, .13, .087), note(1760, .16, .068, .087)],
+    'build-great': [grain(1080, .063, .18), note(254, .101, .24, 0, 'triangle', 105), note(740, .14, .17, .047, 'triangle')],
+    'build-good': [note(270, .13, .26, 0, 'triangle', 110), grain(825, .077, .23, 0, 595), grain(1310, .047, .10, .040)],
+    'build-miss': [grain(1150, .12, .17, 0, 380), note(210, .158, .25, .012, 'triangle', 65), grain(488, .095, .10, .085)],
+    'build-finish': [note(512, .16, .21, 0, 'triangle'), note(768, .18, .18, .077, 'triangle'), note(1024, .25, .14, .155), grain(2440, .13, .07, .152)],
+    'build-stalled': [grain(570, .15, .20, 0, 400), note(297, .16, .22, 0, 'triangle', 185), note(196, .17, .14, .105, 'triangle', 142)],
+    'build-continue': [note(330, .09, .18, 0, 'triangle'), grain(1660, .094, .13, .040, 810), note(489, .15, .16, .094, 'triangle')],
+    'build-cancel': [grain(1060, .099, .14, 0, 550), note(292, .13, .16, .036, 'triangle', 175)],
+    'bridge-start': [grain(580, .08, .16), note(160, .13, .25, 0, 'triangle', 88), note(831, .15, .14, .060, 'triangle')],
+    'bridge-change': [grain(1020, .13, .19, 0, 530), note(200, .09, .20, .061, 'triangle', 109), note(600, .13, .14, .117)],
+    'bridge-finish': [note(155, .174, .26, 0, 'triangle', 84), grain(648, .097, .20), note(587, .17, .19, .081, 'triangle'), note(880, .25, .13, .173)],
+    demolish: [grain(880, .14, .22, 0, 370, .7), note(167, .15, .26, 0, 'triangle', 62), grain(1200, .08, .13, .073, 500)],
+    refund: [grain(790, .094, .18, 0, 410), note(1568, .16, .15, .040), note(1175, .15, .13, .095, 'triangle')],
+    'land-purchased': [note(784, .15, .17, 0, 'triangle'), note(1175, .15, .15, .052), note(1568, .22, .14, .115), note(2093, .19, .065, .171)],
+    'challenge-start': [note(293.7, .16, .2, 0, 'triangle'), note(440, .16, .17, .071, 'triangle'), note(587.3, .20, .17, .143), grain(1700, .12, .10, .09, 2900)],
+    'challenge-retry': [grain(1710, .10, .16, 0, 850), note(440, .10, .16, .043, 'triangle'), note(659, .15, .15, .096)],
+    'challenge-drop': [grain(3060, .107, .18, 0, 670, .72), note(931, .108, .145, 0, 'sine', 164), grain(1150, .063, .10, .058, 515)],
+    'challenge-base': [note(193, .16, .36, 0, 'triangle', 83), grain(680, .093, .23, 0, 310), note(469, .087, .11, .037, 'triangle', 240)],
+    'challenge-land': [note(224, .101, .29, 0, 'triangle', 92), grain(760, .062, .22, 0, 525)],
+    'challenge-perfect': [note(263, .102, .24, 0, 'triangle', 96), grain(1090, .061, .16), note(987.77, .17, .18, .047), note(1480, .23, .12, .104)],
+    'challenge-great': [note(286, .115, .24, 0, 'triangle', 130), grain(930, .080, .19, 0, 740), note(784, .14, .145, .056)],
+    'challenge-good': [note(235, .12, .25, 0, 'triangle', 100), grain(980, .078, .22, 0, 710), note(456, .085, .09, .062, 'triangle', 279)],
+    'challenge-miss': [grain(2560, .19, .18, 0, 380, .75), note(433, .23, .23, 0, 'triangle', 75), grain(647, .14, .16, .098, 277)],
+    'challenge-record': [note(440, .118, .18, 0, 'triangle'), note(659.25, .18, .17, .058, 'triangle'), note(880, .19, .16, .132), note(1320, .26, .145, .217), note(1760, .19, .07, .217)],
+    'challenge-finish': [note(587, .13, .15, 0, 'triangle'), note(440, .18, .16, .086), note(293.7, .22, .17, .163, 'triangle')],
+    'challenge-season': [grain(2650, .21, .09, 0, 1850, .78), note(587, .24, .15, .023), note(880, .29, .14, .11), note(1174.66, .29, .11, .188)],
+  };
+
+  // Small pitch changes make repeated taps and wood impacts feel less mechanical.
+  const pitches = {
+    tap: [.95, 1.035, .985, 1.062], blueprint: [1, .93, 1.054], placement: [1, .94, 1.04],
+    'map-drag': [1, .94, 1.05], 'map-pinch': [.95, 1.04, 1],
+    'build-drop-wood': [1, .937, 1.047, .973], 'build-drop-stone': [1, .951, 1.04],
+    'build-drop-cloth': [1, .95, 1.078], 'build-good': [1, .941, 1.064], 'build-great': [1, .955, 1.02],
+    'challenge-drop': [1, .947, 1.045, .982], 'challenge-land': [1, .94, 1.045],
+    'challenge-good': [1, .941, 1.05], 'challenge-great': [1, .959, 1.027],
+  };
+  const variants = new Map();
+
+  let context;
+  let output;
+  let noise;
+  let pending;
+  let effectAt = -Infinity;
+  let lastCue;
+
+  function updateVolume() {
+    if (!context) return;
+    const now = context.currentTime;
+    output.gain.cancelScheduledValues(now);
+    if (enabled && !document.hidden && volume > 0) output.gain.setTargetAtTime(maximumGain * volume, now, .012);
+    else output.gain.setValueAtTime(0, now);
+  }
+
+  function noiseBuffer() {
+    if (!noise) {
+      noise = context.createBuffer(1, Math.ceil(context.sampleRate * .24), context.sampleRate);
+      const samples = noise.getChannelData(0);
+      let seed = 19837;
+      for (let index = 0; index < samples.length; index += 1) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        samples[index] = seed / 2147483648 - 1;
+      }
+    }
+    return noise;
+  }
+
+  function schedule(cue) {
+    const pitchOptions = pitches[cue];
+    const variant = variants.get(cue) ?? 0;
+    const pitch = pitchOptions ? pitchOptions[variant % pitchOptions.length] : 1;
+    if (pitchOptions) variants.set(cue, variant + 1);
+    const origin = context.currentTime + .004;
+    for (const voice of sounds[cue]) {
+      const start = origin + voice.delay;
+      const end = start + voice.duration;
+      const envelope = context.createGain();
+      envelope.gain.setValueAtTime(.0001, start);
+      envelope.gain.linearRampToValueAtTime(voice.volume, start + .003);
+      envelope.gain.exponentialRampToValueAtTime(.0001, end);
+      envelope.connect(output);
+
+      let source;
+      if (voice.wave) {
+        source = context.createOscillator();
+        source.type = voice.wave;
+        source.frequency.setValueAtTime(voice.frequency * pitch, start);
+        source.frequency.exponentialRampToValueAtTime(voice.end * pitch, end);
+        source.connect(envelope);
+      } else {
+        source = context.createBufferSource();
+        source.buffer = noiseBuffer();
+        const filter = context.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(voice.frequency * pitch, start);
+        filter.frequency.exponentialRampToValueAtTime(voice.end * pitch, end);
+        filter.Q.value = voice.q;
+        source.connect(filter);
+        filter.connect(envelope);
+      }
+      source.onended = () => { source.disconnect(); envelope.disconnect(); };
+      source.start(start);
+      source.stop(end + .008);
+    }
+  }
+
+  function resumePending() {
+    const request = pending;
+    pending = undefined;
+    if (request && enabled && volume > 0 && !document.hidden && context?.state === 'running' && performance.now() - request.at < 350) {
+      schedule(request.cue);
+    }
+  }
+
+  function unlock() {
+    if (!enabled || volume === 0 || document.hidden) return;
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      if (!context) {
+        context = new Audio();
+        output = context.createGain();
+        output.gain.value = maximumGain * volume;
+        output.connect(context.destination);
+      }
+      if (context.state !== 'running') context.resume().then(resumePending, () => {});
+    } catch { /* Unsupported or interrupted audio does not block the game. */ }
+  }
+
+  function play(cue) {
+    if (!enabled || volume === 0 || document.hidden || !Array.isArray(sounds[cue])) return;
+    const now = performance.now();
+    if (cue === lastCue && now - effectAt < 34) return;
+    effectAt = now;
+    lastCue = cue;
+    if (context?.state === 'running') {
+      schedule(cue);
+      return;
+    }
+    pending = {cue, at: now};
+    unlock();
+    if (context?.state === 'running') resumePending();
+  }
+
+  function notify() {
+    document.dispatchEvent(new CustomEvent('song-sfx-change', {detail: {enabled, volume}}));
+  }
+
+  function setVolume(value) {
+    if (!Number.isFinite(value)) return;
+    const next = clampVolume(value);
+    if (next === volume) return;
+    volume = next;
+    if (volume === 0) pending = undefined;
+    try { localStorage.setItem(volumeKey, String(volume)); } catch { /* Keep the current setting in memory. */ }
+    updateVolume();
+    notify();
+  }
+
+  function toggle() {
+    enabled = !enabled;
+    pending = undefined;
+    try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch { /* Keep the current setting in memory. */ }
+    updateVolume();
+    notify();
+    if (enabled) play('switch');
+    return enabled;
+  }
+
+  const game = document.getElementById('song-game');
+  function clickCue(event) {
+    const control = event.target.closest?.('button, a[href], summary, [role="button"]');
+    if (!control || control.matches(':disabled, [aria-disabled="true"]')) return;
+    const cue = control.dataset.sfx ?? (control.matches('summary') ? (control.parentElement.open ? 'close' : 'open') : 'tap');
+    play(cue);
+  }
+
+  game?.addEventListener('pointerdown', unlock, {capture: true, passive: true});
+  game?.addEventListener('touchend', unlock, {capture: true, passive: true});
+  game?.addEventListener('keydown', unlock, true);
+  game?.addEventListener('click', clickCue, true);
+  game?.addEventListener('change', event => {
+    if (event.target.matches('select, input')) play(event.target.dataset.sfx ?? 'switch');
+  }, true);
+  document.addEventListener('visibilitychange', () => { pending = undefined; updateVolume(); });
+  window.addEventListener('pagehide', () => { pending = undefined; });
+
+  window.SongTownSfx = Object.freeze({play, toggle, unlock, setVolume, get enabled() { return enabled; }, get volume() { return volume; }});
+})();
+
+;
 // music.js
 (() => {
   'use strict';
   const tracks = window.songPrototypeAssets.music;
   const key = 'song-town-music-v1';
+  const maximumGain = .60;
   const audio = new Audio();
   audio.preload = 'none';
+  const clampVolume = value => Math.max(0, Math.min(1, value));
+  const nativeVolume = (() => {
+    try { audio.volume = 0; return audio.volume === 0; } catch { return false; }
+  })();
   let enabled = false;
-  try { enabled = JSON.parse(localStorage.getItem(key) || 'null')?.enabled === true; } catch {}
+  let volume = .55;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || 'null');
+    enabled = saved?.enabled === true;
+    if (Number.isFinite(saved?.volume)) volume = clampVolume(saved.volume);
+  } catch {}
   let scene = 'home';
   let challengeIndex = 0;
   let current = '';
   let paused = false;
   let unlocked = false;
   let fade = 0;
+  let fadeLevel = 0;
   let attempt = 0;
+  let volumeContext;
+  let volumeGain;
 
-  function notify() { document.dispatchEvent(new Event('song-music-change')); }
+  function notify() { document.dispatchEvent(new CustomEvent('song-music-change', {detail:{enabled, volume}})); }
+  function save() {
+    try { localStorage.setItem(key, JSON.stringify({enabled, volume})); } catch {}
+  }
+  function applyVolume() {
+    const gain = maximumGain * volume * fadeLevel;
+    if (volumeGain) volumeGain.gain.value = gain;
+    else if (nativeVolume) audio.volume = gain;
+    audio.muted = volume === 0;
+  }
+
+  function prepareVolume() {
+    if (nativeVolume) return;
+    // Some mobile browsers ignore changes to the media element's volume.
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    if (!volumeContext) {
+      let context;
+      try {
+        context = new Context();
+        const gain = context.createGain();
+        gain.gain.value = 0;
+        gain.connect(context.destination);
+        context.createMediaElementSource(audio).connect(gain);
+        volumeContext = context;
+        volumeGain = gain;
+        applyVolume();
+      } catch {
+        context?.close().catch(() => {});
+        return;
+      }
+    }
+    if (volumeContext.state !== 'running') volumeContext.resume().catch(() => {});
+  }
+
+  function setVolume(value) {
+    if (!Number.isFinite(value)) return;
+    const next = clampVolume(value);
+    if (next === volume) return;
+    volume = next;
+    applyVolume();
+    save();
+    notify();
+  }
+
   function silence() {
     attempt++;
     cancelAnimationFrame(fade);
@@ -2880,6 +3441,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   }
   function play() {
     if (!enabled || paused || document.hidden) return silence();
+    prepareVolume();
     const source = scene === 'challenge' ? tracks.challenge[challengeIndex] : tracks[scene];
     if (source !== current) {
       audio.pause();
@@ -2890,14 +3452,16 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     if (!audio.paused) return;
     const token = ++attempt;
     cancelAnimationFrame(fade);
-    audio.volume = 0;
+    fadeLevel = 0;
+    applyVolume();
     audio.play().then(() => {
       if (token !== attempt || !enabled || paused || document.hidden) return;
       unlocked = true;
       const start = performance.now();
       const ramp = now => {
         if (token !== attempt) return;
-        audio.volume = .48 * Math.max(0, Math.min(1, (now - start) / 550));
+        fadeLevel = clampVolume((now - start) / 550);
+        applyVolume();
         if (now - start < 550) fade = requestAnimationFrame(ramp);
       };
       fade = requestAnimationFrame(ramp);
@@ -2911,10 +3475,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   });
   audio.addEventListener('error', notify);
   // Browsers require the first note to follow a real player gesture.
-  document.addEventListener('pointerdown', event => {
-    if (!unlocked && enabled) play();
-  }, {passive:true});
-  document.addEventListener('keydown', () => { if (!unlocked && enabled) play(); });
+  function unlockFromGesture() {
+    if (enabled && (!unlocked || (volumeContext && volumeContext.state !== 'running'))) play();
+  }
+  document.addEventListener('pointerdown', unlockFromGesture, {passive:true});
+  document.addEventListener('keydown', unlockFromGesture);
   document.addEventListener('visibilitychange', () => document.hidden ? silence() : play());
   window.addEventListener('pagehide', silence);
   window.addEventListener('pageshow', play);
@@ -2927,17 +3492,19 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     setPaused(value) { paused = value; play(); },
     toggle() {
       enabled = !enabled;
-      try { localStorage.setItem(key, JSON.stringify({enabled})); } catch {}
+      save();
       play();
       notify();
     },
     enable() {
       enabled = true;
-      try { localStorage.setItem(key, JSON.stringify({enabled})); } catch {}
+      save();
       play();
       notify();
     },
+    setVolume,
     get enabled() { return enabled; },
+    get volume() { return volume; },
     get playing() { return !audio.paused && !audio.error; },
   };
 })();
@@ -2967,7 +3534,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   function icon(name) {
     return `<svg class="achievement-medal" viewBox="0 0 80 88" aria-hidden="true"><path class="badge-ribbon" d="M20 58l-5 26 15-8 10 6V62zm40 0 5 26-15-8-10 6V62z"/><path class="badge-gold badge-frame" d="M40 3l23 10 12 25-9 25-26 12-26-12L5 38l12-25z"/><path class="badge-paper" d="M40 10l19 8 9 21-8 19-20 10-20-10-8-19 10-21z"/><g class="badge-motif">${motifs[name] || motifs.market}</g></svg>`;
   }
-  function createNotice({root}) {
+  function createNotice({root, onReveal}) {
     const notice = document.createElement('aside');
     notice.className = 'achievement-notice';
     notice.hidden = true;
@@ -2996,7 +3563,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       if (current) { notice.hidden = false; animation?.play(); return; }
       current = queue.shift();
       if (!current) return;
-      notice.innerHTML = `<div class="achievement-notice-medal">${icon(current.icon)}</div><div class="achievement-notice-copy"><small>成就达成</small><strong>${current.name}</strong><span>${current.amount.toLocaleString('zh-CN')} 钱／分钟</span></div><button type="button" class="achievement-dismiss" aria-label="关闭成就">×</button>`;
+      notice.innerHTML = `<div class="achievement-notice-medal">${icon(current.icon)}</div><div class="achievement-notice-copy"><small>成就达成</small><strong>${current.name}</strong><span>${current.amount.toLocaleString('zh-CN')} 钱／分钟</span></div><button type="button" class="achievement-dismiss" data-sfx="close" aria-label="关闭成就">×</button>`;
       notice.hidden = false;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       animation = notice.animate([
@@ -3006,6 +3573,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         {opacity:0,transform:reduced ? 'translateX(-50%)' : 'translate(-50%, -6px)'},
       ], {duration:3200,easing:'ease-out',fill:'both'});
       animation.onfinish = finish;
+      onReveal?.();
     }
     notice.addEventListener('click', event => { if (event.target.closest('.achievement-dismiss')) finish(); });
     document.addEventListener('visibilitychange', pump);
@@ -4458,6 +5026,17 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   const FOUNDATION_EDGE = 66;
   const FIRST_SUPPORT = Object.freeze({ x: 0, width: FOUNDATION_EDGE / EDGE });
   const { WIDTH, HEIGHT, terms } = seasonal;
+  const LAND_SOUNDS = {
+    Perfect: 'challenge-perfect',
+    Great: 'challenge-great',
+    Good: 'challenge-good',
+    Steady: 'challenge-land',
+  };
+
+  function landingGrade(offset) {
+    const error = Math.abs(offset);
+    return error <= .05 ? 'Perfect' : error <= .15 ? 'Great' : error <= .3 ? 'Good' : 'Steady';
+  }
 
   function html() {
     return [
@@ -4465,11 +5044,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       '  <header class="st-challenge-hud">',
       '    <output class="st-challenge-term" aria-label="当前节气">立春</output>',
       '    <span class="st-challenge-count"><strong>0</strong> 层</span>',
-      '    <button class="st-challenge-pause" type="button" data-challenge-action="pause">暂停</button>',
+      '    <button class="st-challenge-pause" type="button" data-challenge-action="pause" data-sfx="none">暂停</button>',
       '    <button class="st-challenge-settings" type="button" data-challenge-action="settings" aria-label="设置">⚙</button>',
       '  </header>',
       '  <div class="st-challenge-stage">',
-      '    <button type="button" class="st-challenge-field" data-challenge-action="drop" aria-label="落下木块">',
+      '    <button type="button" class="st-challenge-field" data-challenge-action="drop" data-sfx="none" aria-label="落下木块">',
       '      <canvas width="300" height="650" aria-hidden="true"></canvas>',
       '    </button>',
       '    <span class="st-challenge-ink" aria-hidden="true"><span></span><b>节气</b></span>',
@@ -4480,27 +5059,27 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       '      <section class="st-challenge-card st-challenge-setup" aria-labelledby="st-challenge-title">',
       '        <h2 id="st-challenge-title" class="st-challenge-best"><span>历史最高</span><strong><b data-challenge-stat="best">0</b><small>层</small></strong></h2>',
       '        <div class="st-challenge-records"><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span></div>',
-      '        <label><span>开局节气</span><select aria-label="开局节气"></select></label>',
+      '        <label><span>开局节气</span><select aria-label="开局节气" data-sfx="none"></select></label>',
       '        <p class="st-challenge-no-attempts" hidden>今日次数已用完</p>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="start">开始挑战</button>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" hidden>继续挑战</button>',
-      '        <button class="st-challenge-link" type="button" data-challenge-action="back">返回</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="start" data-sfx="none">开始挑战</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" data-sfx="none" hidden>继续挑战</button>',
+      '        <button class="st-challenge-link" type="button" data-challenge-action="back" data-sfx="none">返回</button>',
       '      </section>',
       '      <section class="st-challenge-card st-challenge-break" aria-label="挑战暂停" hidden>',
       '        <h2>挑战暂停</h2>',
       '        <p>当前层数 <b data-challenge-stat="height"></b></p>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume">继续挑战</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" data-sfx="none">继续挑战</button>',
       '        <div class="st-challenge-actions">',
-      '          <button class="st-challenge-link" type="button" data-challenge-action="back">返回</button>',
-      '          <button class="st-challenge-link" type="button" data-challenge-action="retire">结算本局</button>',
+      '          <button class="st-challenge-link" type="button" data-challenge-action="back" data-sfx="none">返回</button>',
+      '          <button class="st-challenge-link" type="button" data-challenge-action="retire" data-sfx="none">结算本局</button>',
       '        </div>',
       '      </section>',
       '      <section class="st-challenge-card st-challenge-result" aria-labelledby="st-challenge-result-title" hidden>',
       '        <h2 id="st-challenge-result-title">本局结算</h2>',
       '        <output class="st-challenge-result-height"><strong data-challenge-stat="result"></strong> 层</output>',
       '        <div class="st-challenge-records"><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span><span>最高 <b data-challenge-stat="best"></b> 层</span></div>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="again">再挑战</button>',
-      '        <button class="st-challenge-link" type="button" data-challenge-action="back">返回</button>',
+      '        <button class="st-challenge-primary" type="button" data-challenge-action="again" data-sfx="none">再挑战</button>',
+      '        <button class="st-challenge-link" type="button" data-challenge-action="back" data-sfx="none">返回</button>',
       '      </section>',
       '    </div>',
       '  </div>',
@@ -4728,6 +5307,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   function mount({ root, onBack, onSettings, onState }) {
     root.classList.add('st-challenge-root');
     root.innerHTML = html();
+    const playSound = cue => window.SongTownSfx?.play(cue);
     const canvas = root.querySelector('canvas');
     const ctx = canvas.getContext('2d', { alpha: false });
     const field = root.querySelector('.st-challenge-field');
@@ -4861,12 +5441,10 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       feedback.textContent = '';
     }
 
-    function showFeedback(offset, contactY) {
+    function showFeedback(grade, contactY) {
       clearFeedback();
-      const error = Math.abs(offset);
-      const grade = error <= .05 ? 'Perfect' : error <= .15 ? 'Great' : error <= .3 ? 'Good' : 'Steady';
       feedback.style.top = `${Math.min(78, (contactY - 46) / HEIGHT * 100)}%`;
-      feedback.dataset.grade = error <= .05 ? 'perfect' : 'good';
+      feedback.dataset.grade = grade === 'Perfect' ? 'perfect' : 'good';
       feedback.textContent = grade;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const animation = feedback.animate(reduced ? [{opacity:1},{opacity:1,offset:.7},{opacity:0}] : [
@@ -4929,7 +5507,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       lastPaint = -Infinity;
     }
 
-    function settleGame() {
+    function settleGame(cue) {
       lastResult = run;
       resultHeight = run?.pieces.length || 0;
       best = Math.max(best, resultHeight);
@@ -4937,6 +5515,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       screen = 'result';
       stopClock();
       persist();
+      playSound(cue);
       updateControls();
       draw();
     }
@@ -4968,13 +5547,16 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         const { centeredLeft, releaseY } = towerLayout(run);
         run.landing = { ...landingFor(supportOf(run), (releaseLeft - centeredLeft) / EDGE), releaseLeft, angle };
         if (!run.landing.accepted) {
-          settleGame();
+          settleGame('challenge-miss');
           return;
         }
         run.pieces.push(run.landing.accepted);
         run.stress += Math.abs(run.landing.offset);
         run.impact = { time: run.swayTime, offset: run.landing.offset };
-        showFeedback(run.landing.offset, releaseY + DROP_GAP);
+        const grade = landingGrade(run.landing.offset);
+        const breaksRecord = height > 0 && height === run.recordTarget && height === best;
+        playSound(height === 0 ? 'challenge-base' : breaksRecord ? 'challenge-record' : LAND_SOUNDS[grade]);
+        showFeedback(grade, releaseY + DROP_GAP);
         best = Math.max(best, run.pieces.length);
         run.phase = 'settle';
         run.phaseTime -= FALL_MS;
@@ -4990,7 +5572,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     function frame(timestamp) {
       raf = 0;
       if (!showing || screen !== 'play') return;
-      if (lastTick !== null) advance(Math.max(0, timestamp - lastTick));
+      if (lastTick !== null) {
+        const previousTerm = Math.floor(run.elapsed / SEASON_MS);
+        advance(Math.max(0, timestamp - lastTick));
+        if (screen === 'play' && Math.floor(run.elapsed / SEASON_MS) !== previousTerm) playSound('challenge-season');
+      }
       if (screen !== 'play') return;
       lastTick = timestamp;
       if (timestamp - lastPaint >= 30 || (run.phase === 'swing' && !renderedDropPose)) {
@@ -5013,27 +5599,31 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       run = {
         start: chosen, elapsed: 0, swing: Math.random() < .5 ? 0 : Math.PI,
         swayTime: 0, stress: 0, pendulum: true, impact: null,
+        recordTarget: best,
         phase: 'swing', phaseTime: 0, pieces: [], landing: null,
       };
       nextPiece();
       screen = 'play';
+      playSound('challenge-start');
       updateControls();
       showGuide();
       draw();
       startClock();
     }
 
-    function pauseGame() {
+    function pauseGame(manual = false) {
       if (screen !== 'play' || !run) return;
       screen = 'pause';
       stopClock();
       persist();
+      if (manual) playSound('pause');
       updateControls();
     }
 
     function resumeGame() {
       if (!run) return;
       screen = 'play';
+      playSound('resume');
       updateControls();
       draw();
       startClock();
@@ -5049,6 +5639,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       run.swayTime = swayTime;
       run.phase = 'fall';
       run.phaseTime = 0;
+      playSound('challenge-drop');
       persist();
       updatePlayControls();
       draw();
@@ -5073,7 +5664,10 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     }
 
     selector.addEventListener('change', () => {
-      chosen = Number(selector.value);
+      const next = Number(selector.value);
+      if (next === chosen) return;
+      chosen = next;
+      playSound('select-term');
       draw();
     });
     root.addEventListener('click', event => {
@@ -5081,15 +5675,17 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       if (action === 'start') begin();
       if (action === 'drop') drop();
       if (action === 'resume') resumeGame();
-      if (action === 'pause') screen === 'pause' ? resumeGame() : pauseGame();
+      if (action === 'pause') screen === 'pause' ? resumeGame() : pauseGame(true);
       if (action === 'settings') { pauseGame(); onSettings?.(); }
-      if (action === 'retire' && screen === 'pause') settleGame();
+      if (action === 'retire' && screen === 'pause') settleGame('challenge-finish');
       if (action === 'again') {
         screen = 'setup';
+        playSound('challenge-retry');
         updateControls();
         draw();
       }
       if (action === 'back') {
+        playSound('menu-back');
         hide();
         onBack?.();
       }
@@ -5128,13 +5724,16 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   const game = byId('song-game');
   const assets = window.songPrototypeAssets;
   const music = window.SongTownMusic;
+  const sfx = window.SongTownSfx;
   const screens = Object.fromEntries(['home', 'city', 'build', 'challenge'].map(name => [name, byId(`${name}-screen`)]));
   const drawer = byId('drawer-backdrop');
   const drawerBody = byId('drawer-body');
   const drawerTitle = byId('drawer-title');
   const core = window.SongTownCore.create({plan: mapPlan});
+  const bridgeRequirement = `桥梁须达到精良及以上（精度 ≥${core.bridgeMinAccuracy}%）才可建成`;
   const formatter = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 2});
   const currency = value => formatter.format(Math.max(0, value));
+  const ledgerRate = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 5});
   const groupTypes = {
     住宅: ['house1', 'house2', 'house3'],
     商业: ['produce', 'snack', 'food', 'rice', 'goods', 'shophouse', 'cloth', 'tea', 'medicine', 'books', 'inn', 'tavern'],
@@ -5142,7 +5741,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   };
   for (const group of ['商业', '设施']) groupTypes[group].sort((a, b) => core.catalog[a].cost - core.catalog[b].cost);
   const milestones = window.SongTownAchievements.milestones;
-  const achievementNotice = window.SongTownAchievements.createNotice({root:game});
+  const achievementNotice = window.SongTownAchievements.createNotice({root:game, onReveal: () => sfx.play('unlock')});
   const fontsReady = Promise.all([
     document.fonts.load('16px "DaMengXiuKai"'),
     document.fonts.load('16px "QingNiaoHuaGuangJianFangSong"'),
@@ -5164,8 +5763,11 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   let page = 'home';
   let tab = '住宅';
   let chosen = null;
+  let placementRotation = 0;
   let anchor = null;
   let placement = null;
+  let influenceOverlay = null;
+  const populationShortfalls = new Map();
   let placing = false;
   let movingSite = null;
   let map = null;
@@ -5173,6 +5775,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   let blueprintSheet;
   let challenge = null;
   let cityFocus = false;
+  let viewedRegion = mapPlan.regions[0].id;
   let previousFocus;
   let toastTimer;
 
@@ -5192,20 +5795,35 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       landscape: {...mapPlan, paintWaterfront: paintSongWaterfront, colorPlants: {image: colors, rects: assets.colorRects}}};
   });
 
-  function button(key, label, {primary = false, disabled = false} = {}) {
-    return `<button class="game-button${primary ? ' game-button--green' : ''}" type="button" data-action="${key}"${disabled ? ' disabled' : ''}>${label}</button>`;
+  function button(key, label, {primary = false, disabled = false, sound = ''} = {}) {
+    return `<button class="game-button${primary ? ' game-button--green' : ''}" type="button" data-action="${key}"${sound ? ` data-sfx="${sound}"` : ''}${disabled ? ' disabled' : ''}>${label}</button>`;
   }
 
   function closeDrawer(restore = true) {
     drawer.hidden = true;
+    if (influenceOverlay) {
+      influenceOverlay = null;
+      drawCityMap();
+    }
     if (restore && previousFocus?.isConnected) previousFocus.focus({preventScroll: true});
   }
 
-  function panel(title, markup, actions = {}) {
+  function panel(title, markup, actions = {}, placementPreview = null, influence = null) {
     if (drawer.hidden) previousFocus = document.activeElement;
     drawerTitle.textContent = title;
     drawerBody.innerHTML = markup;
     drawerBody.scrollTop = 0;
+    let abovePreview = false;
+    if (placementPreview && map) {
+      const {top, height} = game.getBoundingClientRect();
+      abovePreview = map.screenY(placementPreview) > top + height / 2;
+    }
+    drawer.classList.toggle('drawer-backdrop--placement', Boolean(placementPreview));
+    drawer.classList.toggle('drawer-backdrop--above', abovePreview);
+    if (placementPreview || influenceOverlay !== influence) {
+      influenceOverlay = influence;
+      drawCityMap();
+    }
     drawer.hidden = false;
     for (const element of drawerBody.querySelectorAll('[data-action]')) {
       element.addEventListener('click', () => actions[element.dataset.action]?.());
@@ -5222,6 +5840,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   }
 
   function reportError(message) {
+    sfx.play('error');
     if (drawer.hidden && page === 'city') return toast(message);
     if (drawer.hidden) panel('提示', '<p class="warning" data-error></p>');
     let slot = drawerBody.querySelector('[data-error]');
@@ -5234,24 +5853,47 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     slot.textContent = message;
   }
 
-  function run(result, success) {
+  function run(result, success, sound = 'success') {
     if (!result.ok) return reportError(result.error);
+    sfx.play(sound);
     success?.(result);
     return result;
   }
 
   function updateCity() {
     const city = core.summary();
+    populationShortfalls.clear();
+    for (const site of core.state.buildings) {
+      const entry = core.catalog[site.type];
+      const population = city.regionPopulation[site.region];
+      if (city.active[site.region] && entry.income > 0 && population < entry.minPopulation) {
+        populationShortfalls.set(site.id, population);
+      }
+    }
     byId('city-cash').textContent = currency(Math.floor(city.cash));
     byId('city-pop').textContent = currency(city.population);
     byId('city-income').textContent = `+${currency(city.income)}`;
-    byId('resume-city-build').hidden = !core.state.pending || placing;
+    byId('city-view-region').textContent = city.regions[viewedRegion].name;
+    byId('city-view-pop').textContent = currency(city.regionPopulation[viewedRegion]);
+    const resume = byId('resume-city-build');
+    resume.hidden = !core.state.pending || placing;
+    resume.textContent = core.state.pending?.failureReason === 'bridge-quality' ? '查看施工结果' : '继续施工';
     byId('enter-city').textContent = core.state.started ? '继续营造' : '开始营造';
+  }
+
+  function setViewedRegion(regionId) {
+    if (!mapPlan.regions[regionId] || viewedRegion === regionId) return;
+    viewedRegion = regionId;
+    updateCity();
+  }
+
+  function drawCityMap() {
+    map?.draw(core.state, placement, influenceOverlay, populationShortfalls);
   }
 
   function redraw() {
     updateCity();
-    map?.draw(core.state, placement);
+    drawCityMap();
   }
 
   function show(name) {
@@ -5281,7 +5923,8 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         const terrain = makeRiverTerrain(landscape, {activeRegions: initialActive, deferPlanting:true, deferWater:true});
         const repaintTerrain = activeRegions => makeRiverTerrain(landscape, {canvas: terrain, activeRegions, deferPlanting:true, deferWater:true});
         map = window.SongTownMap.create({canvas: byId('city-map'), plan: mapPlan, terrain, initialActive, repaintTerrain,
-          art: mapData.art, people: mapData.people, fit: fitSongTownSprite, onTap: tapMap, banks: songTownProgressiveBanks});
+          art: mapData.art, people: mapData.people, fit: fitSongTownSprite, onTap: tapMap, banks: songTownProgressiveBanks,
+          regionAt, onRegionChange: setViewedRegion});
       }
       if (!cityFocus) {
         map.focus(0);
@@ -5309,36 +5952,60 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     placing = false;
     movingSite = null;
     chosen = null;
+    placementRotation = 0;
     anchor = null;
     placement = null;
     byId('placement-bar').hidden = true;
     redraw();
   }
 
-  function candidateAt(type, at) {
+  function candidateAt(type, at, exact) {
     const entry = core.catalog[type];
+    const rotation = placementRotation;
+    const {w, h} = core.footprint(type, rotation);
     const spaces = entry.kind === 'dock' ? mapPlan.specialSlots : entry.kind === 'road' ? mapPlan.roads : mapPlan.plots;
     const space = spaces.find(plot => inside(plot, at.x, at.y));
-    const checkAt = (x,y) => movingSite ? core.canMove(movingSite.id,x,y) : core.canPlace(type,x,y);
-    if (!space || space.w < entry.w || space.h < entry.h) {
-      const check = checkAt(at.x,at.y);
-      return {x: at.x, y: at.y, w: entry.w, h: entry.h, valid: false, reason: check.error || '这块地放不下该建筑。'};
-    }
     const settle = (origin, size, span, spot) => Math.max(origin, Math.min(origin + size - span, spot));
-    const x = settle(space.x, space.w, entry.w, at.x);
-    const y = settle(space.y, space.h, entry.h, at.y);
-    const check = checkAt(x,y);
-    return {x, y, w: entry.w, h: entry.h, valid: check.ok, reason: check.error, cost: check.cost, free: check.free};
+    const fits = !exact && space && w <= space.w && h <= space.h;
+    const x = fits ? settle(space.x, space.w, w, at.x) : at.x;
+    const y = fits ? settle(space.y, space.h, h, at.y) : at.y;
+    const check = movingSite ? core.canMove(movingSite.id, x, y, rotation) : core.canPlace(type, x, y, rotation);
+    const unchanged = check.moved === false;
+    return {type, x, y, w, h, rotation, exact, buildingId: movingSite?.id, region: check.region, valid: check.ok && !unchanged,
+      reason: unchanged && check.ok ? '请选择新位置或旋转占地。' : check.error,
+      cost: check.cost, free: check.free, fee: check.fee};
+  }
+
+  function updatePlacementBar() {
+    const entry = entryOf();
+    const {w, h} = core.footprint(chosen, placementRotation);
+    const target = {dock:'泊位', road:'道路格'}[entry.kind] ?? '地块';
+    byId('placement-note').textContent = movingSite ?
+      `移动${entry.label} · ${w}×${h} 格` : `选${target} · ${w}×${h} 格`;
+    byId('rotate-placement').hidden = !core.canRotate(chosen);
+    byId('placement-bar').hidden = false;
   }
 
   function showPlacement() {
-    const entry = entryOf();
     closeDrawer();
     placing = true;
+    anchor = null;
     placement = null;
-    byId('placement-note').textContent = `${movingSite ? '移动' : '选择'}${entry.label}${movingSite ? '到新位置' : `的${entry.kind === 'dock' ? '泊位' : entry.kind === 'road' ? '道路格' : '地块'}`}`;
-    byId('placement-bar').hidden = false;
+    updatePlacementBar();
     redraw();
+  }
+
+  const otherRotation = rotation => rotation === 90 ? 0 : 90;
+
+  function rotatePlacement(rotation) {
+    if (!placing || !core.canRotate(chosen) || placementRotation === rotation) return;
+    placementRotation = rotation;
+    if (placement && anchor) {
+      confirmPlacement(anchor, {playPreview:false, exact:placement.exact});
+      drawerBody.querySelector(`[data-action="orientation-${rotation}"]`).focus({preventScroll:true});
+    } else {
+      updatePlacementBar();
+    }
   }
 
   const thumbs = new Map();
@@ -5357,7 +6024,8 @@ function placeSongTownSprite(item, rectangles, options = {}) {
 
   function catalogDetails(type) {
     const entry = core.catalog[type];
-    const width = `${entry.w}×${entry.h} 格`;
+    const footprint = entry.kind === 'bridge' ? '预设桥位' : `占地 ${entry.w}×${entry.h} 格`;
+    const population = entry.minPopulation ? `本区需 ${currency(entry.minPopulation)} 人` : '无人口门槛';
     const columns = [
       ...(entry.population ? [{label:'人口', value:row => `+${currency(row.population)} 人`}] : []),
       ...(entry.income ? [{label:'钱／分', value:row => `+${currency(row.income)}`}] : []),
@@ -5371,94 +6039,153 @@ function placeSongTownSprite(item, rectangles, options = {}) {
         const next = qualities[index + 1];
         const accuracy = index === 0 ? `&lt;${next.minAccuracy}%` : next ? `${row.minAccuracy}%～&lt;${next.minAccuracy}%` : `≥${row.minAccuracy}%`;
         return `<tr data-quality="${row.quality}"><th scope="row">${row.quality}<small>${accuracy}</small></th>${columns.map(column => `<td>${column.value(row)}</td>`).join('')}</tr>`;
-      }).join('')}</tbody></table>` : '<p>连通两岸城区。</p>';
-    return `<p class="catalog-heading"><strong>${entry.label}</strong><span>${entry.kind === 'bridge' ? '预设桥位' : width}</span></p>
-      ${benefits}${buildingEffect(type)}`;
+      }).join('')}</tbody></table>` : `<p>连通两岸城区。<br>${bridgeRequirement}。</p>`;
+    const rotatable = core.canRotate(type);
+    return `<div class="catalog-detail-facts">${rotatable ? '' : `<span>${footprint}</span>`}<strong>${population}</strong></div>
+      ${rotatable ? orientationChoices(type) : ''}${benefits}${buildingEffect(type)}`;
+  }
+
+  const orientations = [0, 90];
+  function orientationChoices(type) {
+    return `<div class="placement-orientation" role="group" aria-label="旋转占地">
+      <span>占地方向</span><div class="orientation-options">${orientations.map(rotation => {
+        const {w, h} = core.footprint(type, rotation);
+        return `<button type="button" aria-pressed="${rotation === placementRotation}" data-action="orientation-${rotation}" data-sfx="switch">
+          <span class="orientation-grid" aria-hidden="true" style="--grid-w:${w};--grid-h:${h}"></span>
+          <span>${w > h ? '横放' : '竖放'} ${w}×${h}</span></button>`;
+      }).join('')}</div></div>`;
   }
 
   function catalogPlaceLabel() {
     return entryOf().kind === 'bridge' ? '查看桥位' : anchor ? '确认选址' : '地图选址';
   }
 
-  function selectCatalogType(type) {
+  const catalogDialog = document.createElement('dialog');
+  catalogDialog.className = 'catalog-detail-dialog';
+  catalogDialog.setAttribute('aria-labelledby', 'catalog-detail-title');
+  game.append(catalogDialog);
+  let catalogReturn;
+
+  function openCatalogDetail(type) {
     chosen = type;
-    const scroll = drawerBody.scrollTop;
-    for (const card of drawerBody.querySelectorAll('.catalog-card')) {
-      card.setAttribute('aria-pressed', String(card.dataset.action === `pick-${type}`));
-    }
-    const details = drawerBody.querySelector('.catalog-details');
-    // Preserve both the scroll offset and the existing document height when a
-    // shorter description replaces a longer one. The clicked card stays put.
-    details.style.minHeight = `${details.offsetHeight}px`;
-    details.innerHTML = catalogDetails(type);
-    details.style.minHeight = `${details.offsetHeight}px`;
-    drawerBody.querySelector('[data-action="place"]').textContent = catalogPlaceLabel();
-    drawerBody.scrollTop = scroll;
+    placementRotation = 0;
+    catalogReturn = {
+      card: drawerBody.querySelector(`[data-action="pick-${type}"]`),
+      scroll: drawerBody.scrollTop,
+    };
+    catalogDialog.innerHTML = `<header class="drawer-head"><h2 id="catalog-detail-title">${entryOf().label}</h2></header>
+      <div class="catalog-detail-body">${catalogDetails(type)}
+        <div class="action-row">${button('catalog-back','返回图鉴',{sound:'close'})}${button('catalog-place',catalogPlaceLabel(),{primary:true,sound:'none'})}</div>
+      </div>`;
+    catalogDialog.showModal();
   }
 
-  function openCatalog(initial = null) {
+  catalogDialog.addEventListener('click', event => {
+    const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action === 'catalog-back') return catalogDialog.close();
+    if (action?.startsWith('orientation-')) {
+      placementRotation = Number(action.slice('orientation-'.length));
+      for (const rotation of orientations) {
+        catalogDialog.querySelector(`[data-action="orientation-${rotation}"]`)
+          .setAttribute('aria-pressed', String(rotation === placementRotation));
+      }
+      return;
+    }
+    if (action !== 'catalog-place') return;
+    catalogDialog.close();
+    if (entryOf().kind === 'bridge') { sfx.play('catalog-open'); return openExpansion(chosen); }
+    if (anchor) return confirmPlacement(anchor);
+    sfx.play('map');
+    showPlacement();
+  });
+  catalogDialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape') event.stopPropagation();
+  });
+  catalogDialog.addEventListener('cancel', () => sfx.play('close'));
+  catalogDialog.addEventListener('close', () => {
+    if (catalogDialog.open) return;
+    if (catalogReturn?.card?.isConnected && !drawer.hidden) {
+      catalogReturn.card.focus({preventScroll: true});
+      drawerBody.scrollTop = catalogReturn.scroll;
+    }
+    catalogReturn = null;
+  });
+
+  function openCatalog(initial = null, suggested = null) {
     if (core.state.pending) return show('build');
     anchor = initial;
-    if (!chosen || !groupTypes[tab].includes(chosen)) chosen = groupTypes[tab][0];
     const keys = groupTypes[tab];
     const tabs = Object.keys(groupTypes);
     const actions = Object.fromEntries(tabs.map((kind, index) => [`tab-${index}`, () => {
       tab = kind;
-      chosen = groupTypes[tab][0];
       openCatalog(anchor);
     }]));
-    keys.forEach(type => { actions[`pick-${type}`] = () => selectCatalogType(type); });
-    actions.place = () => {
-      const entry = entryOf();
-      if (entry.kind === 'bridge') return openExpansion(chosen);
-      if (anchor) return confirmPlacement(anchor);
-      showPlacement();
-    };
+    keys.forEach(type => { actions[`pick-${type}`] = () => openCatalogDetail(type); });
     const typeCards = keys.map(type => {
       const info = core.catalog[type];
-      return `<button type="button" class="catalog-card" data-action="pick-${type}" aria-pressed="${type === chosen}"><b>${info.label}</b><img alt="" src="${thumbnail(type)}"><span>${core.canStartFree(type) ? '首次免费' : `${info.cost} 钱`}</span></button>`;
+      return `<button type="button" class="catalog-card" data-action="pick-${type}" data-sfx="blueprint" aria-haspopup="dialog"><b>${info.label}</b><img alt="" src="${thumbnail(type)}"><span>${core.canStartFree(type) ? '首次免费' : `${info.cost} 钱`}</span></button>`;
     }).join('');
-    panel('选择建筑', `<div class="tabs">${tabs.map((kind, index) => button(`tab-${index}`, kind, {primary: kind === tab})).join('')}</div>
-      <div class="catalog-grid">${typeCards}</div><div class="catalog-details">${catalogDetails(chosen)}</div>
-      <div class="action-row">${button('place', catalogPlaceLabel(), {primary:true})}</div>`, actions);
+    panel('选择建筑', `<div class="tabs">${tabs.map((kind, index) => button(`tab-${index}`, kind, {primary: kind === tab, sound:'switch'})).join('')}</div>
+      <div class="catalog-grid">${typeCards}</div>`, actions);
+    if (suggested) openCatalogDetail(suggested);
   }
 
-  function confirmPlacement(at) {
+  function confirmPlacement(at, {playPreview = true, exact = false} = {}) {
     anchor = at;
-    placement = candidateAt(chosen, at);
+    placement = candidateAt(chosen, at, exact);
     placing = true;
-    map?.draw(core.state, placement);
+    byId('placement-bar').hidden = true;
     const site = placement;
     const entry = entryOf();
-    if (movingSite && site.valid) {
+    const influence = influenceAt(chosen, site, movingSite?.id);
+    const radiation = influenceDetails(influence, !movingSite);
+    const rotatable = core.canRotate(chosen);
+    const footprint = rotatable ? orientationChoices(chosen) : `<p>占地 ${site.w}×${site.h} 格</p>`;
+    const orientationActions = rotatable ? Object.fromEntries(orientations.map(rotation =>
+      [`orientation-${rotation}`, () => rotatePlacement(rotation)])) : {};
+    const retry = button('retry', '另选位置', {sound:'map'});
+    const warning = site.valid ? '' : '<p class="warning" data-error></p>';
+    if (site.valid && playPreview) sfx.play('placement');
+    if (movingSite) {
       const old = movingSite;
-      const preview = window.SongTownCore.create({plan:mapPlan,store:{getItem:() => JSON.stringify(core.state)}});
-      const before = core.summary();
-      preview.move(old.id,site.x,site.y);
-      const after = preview.summary();
-      const delta = after.income - before.income;
-      const sign = delta < 0 ? '−' : '+';
-      panel(`移动${entry.label}`, `<p>预计全城收益 ${sign}${currency(Math.abs(delta))} 钱／分钟</p>
-        <div class="action-row">${button('retry','另选位置')}${button('move','确认移动',{primary:true})}</div>`, {
+      let income = '';
+      if (site.valid) {
+        const preview = window.SongTownCore.create({plan:mapPlan,store:{getItem:() => JSON.stringify(core.state)}});
+        const before = core.summary().income;
+        preview.move(old.id, site.x, site.y, site.rotation);
+        const delta = preview.summary().income - before;
+        income = `<p>预计全城收益 ${delta < 0 ? '−' : '+'}${currency(Math.abs(delta))} 钱／分钟</p>`;
+      }
+      const fee = site.valid ? site.fee : core.moveFee(old.type);
+      panel(`${exact ? '原地旋转' : '移动'}${entry.label}`, `${footprint}<p>拆迁费 ${currency(fee)} 钱</p>${income}${radiation}${warning}
+        <div class="action-row">${retry}${button('move', exact ? '确认旋转' : '确认移动', {primary:true, disabled:!site.valid, sound:'none'})}</div>`, {
         retry: showPlacement,
-        move: () => run(core.move(old.id,site.x,site.y), () => {endPlacement(); closeDrawer(); toast('已移到新地块');}),
-      });
-      return;
+        ...orientationActions,
+        move: () => run(core.move(old.id, site.x, site.y, site.rotation), result => {
+          endPlacement(); closeDrawer(); toast(`已${exact ? '旋转建筑' : '移动建筑'}，支付拆迁费 ${currency(result.fee)} 钱`);
+        }, 'build-move'),
+      }, site, influence);
+    } else {
+      panel(entry.label, `${footprint}
+        ${site.valid ? `<p>${site.free ? '本次开工免费，将使用本城的免费机会。' : `开工 ${site.cost} 钱`}</p>` : warning}${radiation}
+        <div class="action-row">${retry}${button('start', '开始搭建', {primary:true, disabled:!site.valid, sound:'none'})}</div>`, {
+        retry: showPlacement,
+        ...orientationActions,
+        start: () => run(core.start(site.type, site.x, site.y, site.rotation), () => { endPlacement(); show('build'); }, site.free ? 'build-free' : 'build-start'),
+      }, site, influence);
     }
-    panel(entry.label, `<p>占地 ${entry.w}×${entry.h} 格</p>
-      ${site.valid ? `<p>${site.free ? '本次开工免费，将使用本城的免费机会。' : `开工 ${site.cost} 钱`}</p>` : '<p class="warning" data-error></p>'}
-      <div class="action-row">${button('retry', '另选位置')}${button('start', movingSite ? '确认移动' : '开始搭建', {primary:true, disabled: !site.valid})}</div>`, {
-      retry: showPlacement,
-      start: () => run(core.start(chosen, site.x, site.y), () => { endPlacement(); show('build'); }),
-    });
-    if (!site.valid) reportError(site.reason);
+    if (!site.valid) drawerBody.querySelector('[data-error]').textContent = site.reason;
+    if (!site.valid && playPreview) sfx.play('error');
   }
 
   function tapMap({x, y}) {
+    const zone = regionAt(x, y);
+    const dock = mapPlan.specialSlots.find(item => inside(item,x,y));
+    setViewedRegion(dock?.region ?? zone);
     if (placing && chosen) return confirmPlacement({x,y});
+    sfx.play('map');
     const bridgeIndex = mapPlan.bridges.findIndex(item => inside(item,x,y));
     if (bridgeIndex >= 0) return openBridge(bridgeIndex);
-    const zone = regionAt(x, y);
     if (zone >= 0 && !core.summary().active[zone]) return openRegion(zone);
     const building = core.state.buildings.find(item => inside(item,x,y));
     if (building) return openBuilding(building);
@@ -5468,31 +6195,47 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       tab = '住宅';
       return openCatalog({x,y});
     }
-    if (mapPlan.specialSlots.some(item => inside(item,x,y))) {
+    if (dock) {
       tab = '设施';
-      chosen = 'boat';
-      return openCatalog({x,y});
+      return openCatalog({x,y}, 'boat');
     }
     if (mapPlan.roads.some(item => inside(item,x,y))) {
       tab = '设施';
-      chosen = 'cart';
-      return openCatalog({x,y});
+      return openCatalog({x,y}, 'cart');
     }
     toast('点选方格地块或预留桥位');
   }
 
   function openBuilding(site) {
     const entry = core.catalog[site.type];
+    const rotatable = core.canRotate(site.type);
     const upgrade = site.quality === '精品' && entry.upgrade;
     const upgradeSite = upgrade ? core.canUpgrade(site.id) : null;
     const upgradeCost = upgrade ? core.catalog[entry.upgrade].cost - entry.cost : 0;
+    const influence = influenceAt(site.type, site, site.id);
+    const population = populationShortfalls.get(site.id);
     panel(entry.label, `<p>${site.quality} · 占地 ${site.w}×${site.h} 格</p>
-      ${buildingEffect(site.type, site.quality)}${upgrade ? `<p>可升为${core.catalog[entry.upgrade].label}，补 ${upgradeCost} 钱，占地 ${core.catalog[entry.upgrade].w}×${core.catalog[entry.upgrade].h} 格。</p>${!upgradeSite.ok ? `<p class="warning">${upgradeSite.error}</p>` : ''}` : ''}
-      <div class="action-row">${button('remove', '拆除')}${button('move', '移动建筑')}${upgrade ? button('upgrade', '原址加层', {primary:true, disabled:!upgradeSite.ok}) : ''}</div>`, {
+      ${population !== undefined ? `<p class="warning">停业 · 本区人口 ${currency(population)} / ${currency(entry.minPopulation)} 人</p>` : ''}
+      <p>移动拆迁费 ${currency(core.moveFee(site.type))} 钱（建筑造价的 30%）</p>
+      ${buildingEffect(site.type, site.quality)}${influenceDetails(influence)}${upgrade ? `<p>可升为${core.catalog[entry.upgrade].label}，补 ${upgradeCost} 钱，占地 ${core.catalog[entry.upgrade].w}×${core.catalog[entry.upgrade].h} 格。</p>${!upgradeSite.ok ? `<p class="warning">${upgradeSite.error}</p>` : ''}` : ''}
+      <div class="action-row">${button('move', '移动建筑',{sound:'map'})}${rotatable ? button('site-rotate', '原地旋转', {primary:!upgradeSite?.ok, sound:'switch'}) : ''}${upgrade ? button('upgrade', '原址加层', {primary:true, disabled:!upgradeSite.ok, sound:'none'}) : ''}${button('remove', '拆除',{sound:'open'})}</div>`, {
       remove: () => confirmRemoval(site),
-      move: () => { movingSite = site; chosen = site.type; showPlacement(); },
-      upgrade: () => run(core.startUpgrade(site.id), () => show('build')),
-    });
+      move: () => beginRelocation(site, false),
+      'site-rotate': () => beginRelocation(site, true),
+      upgrade: () => run(core.startUpgrade(site.id), () => show('build'), 'build-upgrade'),
+    }, influence ? site : null, influence);
+  }
+
+  function beginRelocation(site, exact) {
+    movingSite = site;
+    chosen = site.type;
+    placementRotation = site.rotation ?? 0;
+    if (exact) {
+      placementRotation = otherRotation(placementRotation);
+      confirmPlacement({x:site.x, y:site.y}, {playPreview:false, exact:true});
+    } else {
+      showPlacement();
+    }
   }
 
   function confirmRemoval(site, index = -1) {
@@ -5503,9 +6246,9 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     const refund = (site.invested ?? core.catalog[site.type].cost) / 2;
     panel(`拆除${core.catalog[site.type].label}`, `<p>返还 ${currency(refund)} 钱。</p>
       ${lost.length ? `<p class="warning">${lost.map(r => r.name).join('、')}会失联，每分钟减少 ${currency(revenue)} 钱。修通桥梁后恢复营业。</p>` : ''}
-      <div class="action-row">${button('cancel', '取消')}${button('remove', '确认拆除', {primary:true})}</div>`, {
+      <div class="action-row">${button('cancel', '取消',{sound:'close'})}${button('remove', '确认拆除', {primary:true,sound:'none'})}</div>`, {
       cancel: () => bridge ? openBridge(index) : openBuilding(site),
-      remove: () => run(core.remove(site.id), result => { closeDrawer(); redraw(); toast(`已拆除，返还 ${currency(result.refund)} 钱`); }),
+      remove: () => run(core.remove(site.id), result => { closeDrawer(); redraw(); toast(`已拆除，返还 ${currency(result.refund)} 钱`); }, refund > 0 ? 'refund' : 'demolish'),
     });
   }
 
@@ -5518,13 +6261,14 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     const far = mapPlan.regions[data.to].name;
     const price = core.catalog.wood.cost;
     panel(`${index + 1} 号桥`, `<p>${near} · ${far}</p><p>${built ? `已建${core.catalog[built.type].label}` : `造桥 ${price} 钱`}</p>
+      ${built ? '' : `<p>${bridgeRequirement}。</p>`}
       ${!canBuild && !built ? '<p class="warning">请先开放相邻城区。</p>' : ''}
-      <div class="action-row">${built ? button('remove', '拆桥') + button('replace', built.type === 'wood' ? '换石拱桥' : '换木平桥', {primary:true,disabled:!canBuild}) : button('wood', '建木平桥', {primary:preferred !== 'arch', disabled:!canBuild}) +
-        button('arch', '建石拱桥', {primary:preferred === 'arch', disabled:!canBuild})}</div>`, {
-      wood: () => run(core.startBridge(index, 'wood'), () => show('build')),
-      arch: () => run(core.startBridge(index, 'arch'), () => show('build')),
+      <div class="action-row">${built ? button('remove', '拆桥',{sound:'open'}) + button('replace', built.type === 'wood' ? '换石拱桥' : '换木平桥', {primary:true,disabled:!canBuild,sound:'none'}) : button('wood', '建木平桥', {primary:preferred !== 'arch', disabled:!canBuild,sound:'none'}) +
+        button('arch', '建石拱桥', {primary:preferred === 'arch', disabled:!canBuild,sound:'none'})}</div>`, {
+      wood: () => run(core.startBridge(index, 'wood'), () => show('build'), 'bridge-start'),
+      arch: () => run(core.startBridge(index, 'arch'), () => show('build'), 'bridge-start'),
       remove: () => confirmRemoval(built, index),
-      replace: () => run(core.replaceBridge(index,built.type === 'wood' ? 'arch' : 'wood'), () => {redraw(); openBridge(index);}),
+      replace: () => run(core.replaceBridge(index,built.type === 'wood' ? 'arch' : 'wood'), () => {redraw(); openBridge(index);}, 'bridge-change'),
     });
   }
 
@@ -5535,16 +6279,17 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     const crossing = mapPlan.bridges[inbound];
     const bridge = core.state.bridges[inbound];
     const canBuy = Boolean(bridge && current.active[crossing?.from]);
-    const stateLabel = region.active ? '已连通' : region.owned ? '已购入 · 待恢复连通' : '未解锁';
+    const stateLabel = region.active ? '已连通' : region.owned ? '已购入 · 待恢复连通' :
+      canBuy ? '待购地' : '未解锁';
     panel(region.name, `<p>${stateLabel}</p>
-      ${region.owned ? `<p>本区人口 ${region.population} · 收益 +${currency(region.income)}／分钟</p>` : `<p>建通桥梁后可购地。地价 ${region.price} 钱。</p>
+      ${region.owned ? `<p>本区人口 ${region.population} · 收益 +${currency(region.income)}／分钟</p>` : `<p>地价 ${currency(region.price)} 钱。 ${canBuy ? '桥梁已连通。' : '购地前需建通桥梁。'}</p>
         <p class="${region.qualified ? 'ok' : 'warning'}">${region.qualified ? '收入资格已达成' : `全城收益需达 ${region.incomeTarget} 钱／分钟并持续 ${region.qualificationSeconds} 秒。`}</p>`}
-      <div class="action-row">${button('show', '查看位置')}
-      ${inbound >= 0 && !region.active ? button('bridge', '查看桥梁') : ''}
-      ${!region.owned && canBuy ? button('buy', '购买土地', {primary:true}) : ''}</div>`, {
+      <div class="action-row">${button('show', '查看位置',{sound:'map'})}
+      ${inbound >= 0 && !region.active ? button('bridge', '查看桥梁',{sound:'open'}) : ''}
+      ${!region.owned && canBuy ? button('buy', '购买土地', {primary:true, sound:'none'}) : ''}</div>`, {
       show: () => { closeDrawer(); map.focus(id); redraw(); },
       bridge: () => openBridge(inbound, preferred),
-      buy: () => run(core.buyRegion(id), () => { closeDrawer(); map.focus(id); redraw(); toast(`${region.name}已开放`); }),
+      buy: () => run(core.buyRegion(id), () => { closeDrawer(); map.focus(id); redraw(); toast(`${region.name}已开放`); }, 'land-purchased'),
     });
   }
 
@@ -5552,15 +6297,52 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     if (core.state.pending) return show('build');
     endPlacement();
     const regions = core.summary().regions;
-    panel('扩地', `<div class="entry-list">${regions.map(region => `<button type="button" data-action="region-${region.id}"><b>${region.name}</b>
+    panel('扩地', `<div class="entry-list">${regions.map(region => `<button type="button" data-action="region-${region.id}" data-sfx="open"><b>${region.name}</b>
       <span>${region.active ? '已开放' : region.owned ? '失联' : `${region.price} 钱`}</span></button>`).join('')}</div>`,
     Object.fromEntries(regions.map(region => [`region-${region.id}`, () => openRegion(region.id, preferred)])));
+  }
+
+  function openLedger(kind) {
+    const city = core.summary({includeContributions: true});
+    const population = kind === 'population';
+    const measure = value => population ? `${currency(value)} 人` : `${ledgerRate.format(value)} 钱／分钟`;
+    const firstContributor = city.regions.find(region => region[kind] > 0)?.id;
+    const openContributor = city.regions[viewedRegion][kind] === 0 ? firstContributor : viewedRegion;
+    const groups = city.regions.map(region => {
+      const current = region.id === viewedRegion;
+      const sources = city.contributions[region.id][kind];
+      const rows = sources.map(({site, amount}) => `<li><div><b>${core.catalog[site.type].label}</b><small>${site.quality || '普通'} · ${site.x + 1} 列 ${site.y + 1} 行</small></div><strong>+${measure(amount)}</strong></li>`).join('');
+      const empty = region.active ? '本区暂无生效的建筑贡献。' : region.owned ? '本区失联，暂停计入全城。' : '本区尚未开放。';
+      return `<details class="ledger-group${current ? ' ledger-group--current' : ''}"${current || region.id === openContributor ? ' open' : ''}>
+        <summary><span class="ledger-district"><b>${region.name}</b>${current ? '<small>当前区域</small>' : ''}</span><strong>${measure(region[kind])}</strong></summary>
+        ${rows ? `<ul class="ledger-sources">${rows}</ul>` : `<p class="ledger-empty">${empty}</p>`}</details>`;
+    }).join('');
+    panel(population ? '人口明细' : '收益明细', `<div class="ledger-total"><span>${population ? '全城总人口' : '全城每分钟收益'}</span><strong>${measure(city[kind])}</strong></div>
+      <div class="ledger-groups">${groups}</div>`);
   }
 
   function openAchievements() {
     const income = core.summary().income;
     panel('成就', `<p>当前收益 +${currency(income)} 钱／分钟</p><div class="entry-list">${milestones.map(({amount, name, icon}) =>
       `<div class="achievement" data-milestone="${amount}"${awards.has(amount) ? ' aria-current="true"' : ''}>${window.SongTownAchievements.icon(icon)}<div class="achievement-copy"><b>${name}</b><small>${currency(amount)} 钱／分钟</small></div><small class="achievement-status">${awards.has(amount) ? '已达成' : ''}</small></div>`).join('')}</div>`);
+  }
+
+  function influenceAt(type, site, sourceId) {
+    const preview = core.influencePreview(type, site, {sourceId});
+    return preview && {...preview, source:site};
+  }
+
+  function influenceDetails(preview, planned = false) {
+    if (!preview) return '';
+    const {active, radius, affected, income, population} = preview;
+    const changes = [
+      population > 0 && `<span>人口 <strong>+${currency(population)}</strong> 人</span>`,
+      income > 0 && `<span>收益 <strong>+${ledgerRate.format(income)}</strong> 钱／分钟</span>`,
+    ].filter(Boolean);
+    const status = !active ? '当前未生效' : !affected.length ? '暂无建筑获得额外加成' :
+      `金框标出 ${affected.length} 栋受益建筑`;
+    return `<div class="influence-preview"><p><b>${planned ? '辐射预估（普通品质）' : '此处辐射'} · ${radius} 格</b></p>
+      <p>${status}</p>${changes.length ? `<p class="influence-values">${changes.join('')}</p>` : ''}</div>`;
   }
 
   function buildingEffect(type, quality = null) {
@@ -5577,23 +6359,48 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     return '';
   }
 
+  function volumeSetting(action, label, controller) {
+    const amount = Math.round(controller.volume * 100);
+    const inputId = `settings-${action}-volume`;
+    return `<div class="settings-volume">
+      <label for="${inputId}">${label}音量</label><output for="${inputId}" id="${inputId}-value" aria-hidden="true">${amount}%</output>
+      <input id="${inputId}" type="range" min="0" max="100" step="1" value="${amount}" aria-valuetext="${amount}%" data-sfx="none">
+    </div>`;
+  }
+
   function settings() {
-    panel('设置', `<div class="settings-actions"><button type="button" class="game-button music-option${music.enabled ? ' game-button--green' : ''}" role="switch" aria-label="音乐" aria-checked="${music.enabled}" data-action="music"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 22V8l13-3v14M13 12l13-3"/><ellipse cx="8.5" cy="23" rx="4.5" ry="3"/><ellipse cx="21.5" cy="20" rx="4.5" ry="3"/><path class="music-slash" d="M4 4l24 24"/></svg></button>${button('reset', '重开营造')}</div>`, {
+    panel('设置', `<div class="settings-actions">
+      <button type="button" class="game-button music-option${music.enabled ? ' game-button--green' : ''}" role="switch" aria-checked="${music.enabled}" data-action="music" data-sfx="switch"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 22V8l13-3v14M13 12l13-3"/><ellipse cx="8.5" cy="23" rx="4.5" ry="3"/><ellipse cx="21.5" cy="20" rx="4.5" ry="3"/><path class="audio-slash" d="M4 4l24 24"/></svg><span>音乐</span></button>
+      <button type="button" class="game-button sound-option${sfx.enabled ? ' game-button--green' : ''}" role="switch" aria-checked="${sfx.enabled}" data-action="sound" data-sfx="none"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 12h5l7-6v20l-7-6H5zM21 12q5 4 0 8M25 8q8 8 0 16"/><path class="audio-slash" d="M4 4l24 24"/></svg><span>音效</span></button>
+      ${volumeSetting('music','音乐',music)}${volumeSetting('sound','音效',sfx)}
+      ${button('reset', '重开营造',{sound:'open'})}</div>`, {
       music: () => music.toggle(),
+      sound: () => sfx.toggle(),
       reset: () => panel('重开营造', '<p>确认后会清空这台设备上的城市存档。</p><div class="action-row">' +
-        button('back', '取消') + button('confirm', '确认重开', {primary:true}) + '</div>', {
+        button('back', '取消',{sound:'close'}) + button('confirm', '确认重开', {primary:true,sound:'none'}) + '</div>', {
         back: settings,
         confirm: () => {
           core.reset(); awards.clear(); awardSeconds.clear(); persist(saveKey, []); achievementNotice.clear();
           endPlacement(); cityFocus = false; show('home');
+          sfx.play('success');
         },
       }),
     });
+    for (const [action, controller] of [['music',music],['sound',sfx]]) {
+      const input = byId(`settings-${action}-volume`);
+      const setVolume = () => controller.setVolume(input.valueAsNumber / 100);
+      input.addEventListener('input', setVolume);
+      input.addEventListener('change', () => {
+        setVolume();
+        if (controller === sfx && sfx.enabled && sfx.volume > 0) sfx.play('slider');
+      });
+    }
   }
 
   const board = byId('build-board');
   const brush = board.getContext('2d');
   const releaseControl = byId('release-piece');
+  releaseControl.dataset.sfx = 'none';
   const buildFeedback = byId('build-feedback');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const DROP_MS = 300;
@@ -5601,7 +6408,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   const DROP_GAP = 7;
   const SWING_LENGTH = 5.8;
   const SWING_ANGLE = .26;
-  const SWING_PERIOD = 3400;
+  const SWING_PERIOD = 3100;
   const GRADE_MS = 480;
   const SNAP_MS = 150;
   const boardLayouts = Object.keys(core.catalog).map(type => core.blueprintFor(type));
@@ -5638,6 +6445,7 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     byId('build-progress').textContent = `${project.placed}/${project.total}`;
     byId('build-accuracy').textContent = `${Math.round(project.accuracy)}%`;
     byId('build-misses').textContent = `${project.misses}/3`;
+    byId('bridge-build-requirement').hidden = project.kind !== 'bridge';
     byId('build-prompt').hidden = Boolean(falling) || project.attempts > 0 || project.placed > 0 || project.failed;
     releaseControl.disabled = project.failed;
     releaseControl.setAttribute('aria-disabled', String(Boolean(falling) || project.failed));
@@ -5707,14 +6515,22 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     brush.setTransform(scale, 0, 0, scale, 0, 0);
     brush.imageSmoothingEnabled = false;
     brush.clearRect(0, 0, width, height);
-    const side = Math.min(64, (width - 18) / (maxBlueprintWidth + 2 * (swingRoom + .15)),
-      height * .86 / (maxBlueprintHeight + DROP_GAP + SWING_LENGTH));
-    const left = (width - layout.cols * side) / 2;
     const bottom = height * .90;
+    const beamY = Math.round(height * .06);
+    const cableSpace = bottom - beamY - 5;
+    if (cableSpace <= 0) return;
+    const previousSide = Math.min(64, (width - 18) / (maxBlueprintWidth + 2 * (swingRoom + .15)),
+      height * .86 / (maxBlueprintHeight + DROP_GAP + SWING_LENGTH));
+    const verticalFit = Math.min(previousSide * 1.12, cableSpace / (layout.rows + DROP_GAP + 2.6));
+    // A tilted square reaches beyond its upright edge, especially near the top row.
+    const shortestCable = cableSpace / verticalFit - layout.rows - DROP_GAP;
+    const maxTilt = Math.atan2(swingRoom, shortestCable);
+    const swingExtent = swingRoom + Math.sin(maxTilt) + (Math.cos(maxTilt) - 1) / 2;
+    const side = Math.min(verticalFit, (width - 10) / (layout.cols + 2 * swingExtent));
+    const left = (width - layout.cols * side) / 2;
     const top = bottom - layout.rows * side;
     const centerOf = cell => left + (cell.x + .5) * side;
     const topOf = cell => top + cell.y * side;
-    const beamY = Math.round(height * .06);
     const beamLeft = Math.round(width * .07);
     const beamWidth = width - 2 * beamLeft;
     const grid = side / 2;
@@ -5819,20 +6635,39 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   function buildFailure() {
     const project = core.state.pending;
     if (!project) return;
+    if (project.failureReason === 'bridge-quality') {
+      panel('桥梁未建成', `<p>施工精度 ${project.accuracy.toFixed(1)}% · 普通</p><p>${bridgeRequirement}。</p>
+        <div class="action-row">${button('back', '返回桥位', {primary:true, sound:'close'})}</div>`,
+      {back: leaveBuild});
+      return;
+    }
     const used = project.continued;
     const markup = used ? '<p>本轮施工失败，已放拼片停止结算。</p>' :
       `<p>保留已放拼片。支付 ${project.continueCost} 钱续建一次，失误次数归零。</p>`;
-    panel(used ? '施工失败' : '施工中断', `${markup}<div class="action-row">${button('abandon', '放弃工程')}
-      ${!used ? button('map','返回地图')+button('continue','半价续建',{primary:true}) : ''}</div>`, {
-      abandon: () => run(core.abandon(), () => { show('city'); redraw(); }),
+    panel(used ? '施工失败' : '施工中断', `${markup}<div class="action-row">${button('abandon', '放弃工程',{sound:'none'})}
+      ${!used ? button('map','返回地图',{sound:'close'})+button('continue','半价续建',{primary:true,sound:'none'}) : ''}</div>`, {
+      abandon: () => run(core.abandon(), () => { show('city'); redraw(); }, 'build-cancel'),
       map: () => show('city'),
-      continue: () => run(core.continueBuild(), () => { closeDrawer(); resetBoard(); redraw(); }),
+      continue: () => run(core.continueBuild(), () => { closeDrawer(); resetBoard(); redraw(); }, 'build-continue'),
     });
+  }
+
+  function leaveBuild() {
+    const project = core.state.pending;
+    if (project?.failureReason === 'bridge-quality') {
+      core.abandon();
+      show('city');
+      openBridge(project.index, project.type);
+    } else {
+      show('city');
+    }
   }
 
   function release() {
     const project = core.state.pending;
     if (!drawer.hidden || !boardGraphic || !project || falling || project.failed) return;
+    const materials = {arch: 'stone', produce: 'cloth', snack: 'cloth', cloth: 'cloth'};
+    sfx.play(`build-drop-${materials[project.type] ?? 'wood'}`);
     falling = {
       ...boardGraphic,
       project,
@@ -5849,6 +6684,9 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     const old = { ...flight.project };
     const result = core.drop(flight.offset);
     if (!result.ok) return;
+    const landingSound = {perfect:'build-perfect', normal:'build-great', pass:'build-good', miss:'build-miss'}[result.grade];
+    const finishSound = old.kind === 'bridge' ? 'bridge-finish' : 'build-finish';
+    sfx.play(result.completed ? finishSound : result.failed ? 'build-stalled' : landingSound);
     buildFeedback.dataset.grade = result.grade;
     buildFeedback.textContent = {perfect:'Perfect',normal:'Great',pass:'Good',miss:'Miss'}[result.grade];
     buildFeedback.getAnimations().forEach(animation => animation.cancel());
@@ -5878,8 +6716,10 @@ function placeSongTownSprite(item, rectangles, options = {}) {
       boardGraphic = null;
       const next = core.catalog[old.type];
       impact.after = () => panel('搭建完成', `<p><strong>${next.label}</strong> · ${result.quality}</p>
-        <p>施工精度 ${result.accuracy.toFixed(1)}%</p><div class="action-row">${button('back','返回城市',{primary:true})}</div>`,
-      {back: () => {show('city'); redraw(); toast(`${next.label}已完工`);}});
+        <p>施工精度 ${result.accuracy.toFixed(1)}%</p>
+        <div class="action-row">${button('back','返回城市',{primary:true,sound:'close'})}</div>`, {
+        back: () => {show('city'); redraw(); toast(`${next.label}已完工`);},
+      });
     } else {
       updateBuild();
       if (result.failed) impact.after = buildFailure;
@@ -5887,8 +6727,10 @@ function placeSongTownSprite(item, rectangles, options = {}) {
     updateCity();
   }
 
+  byId('close-drawer').dataset.sfx = 'none';
   byId('close-drawer').addEventListener('click', () => {
-    if (page === 'build' && (!core.state.pending || core.state.pending.failed)) return show('city');
+    if (!drawer.hidden) sfx.play('close');
+    if (page === 'build' && (!core.state.pending || core.state.pending.failed)) return leaveBuild();
     closeDrawer();
     if (page === 'city' && placing && placement) showPlacement();
   });
@@ -5898,24 +6740,44 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !drawer.hidden) byId('close-drawer').click();
   });
+  for (const id of ['home-settings','city-settings','build-settings','enter-city','city-build','city-expand',
+    'city-pop-details','city-local-pop-details','city-income-details','city-medals','resume-city-build','enter-challenge']) {
+    byId(id).dataset.sfx = 'open';
+  }
+  for (const id of ['city-home','cancel-placement','leave-build']) byId(id).dataset.sfx = 'close';
+  byId('city-build').dataset.sfx = 'catalog-open';
+  byId('city-income-details').dataset.sfx = 'ledger-income';
+  byId('city-pop-details').dataset.sfx = 'ledger-population';
+  byId('city-local-pop-details').dataset.sfx = 'ledger-population';
+  byId('city-map').dataset.sfx = 'none';
   byId('home-settings').addEventListener('click', settings);
   byId('city-settings').addEventListener('click', settings);
   byId('build-settings').addEventListener('click', settings);
-  function updateMusicControls() {
-    for (const control of drawerBody.querySelectorAll('[data-action="music"]')) {
-      control.setAttribute('aria-checked', String(music.enabled));
-      control.classList.toggle('game-button--green', music.enabled);
-    }
+  function updateSettingControl(action, controller) {
+    const control = drawerBody.querySelector(`[data-action="${action}"]`);
+    if (!control) return;
+    control.setAttribute('aria-checked', String(controller.enabled));
+    control.classList.toggle('game-button--green', controller.enabled);
+    const input = byId(`settings-${action}-volume`);
+    const amount = Math.round(controller.volume * 100);
+    if (input.valueAsNumber !== amount) input.value = String(amount);
+    input.setAttribute('aria-valuetext', `${amount}%`);
+    byId(`settings-${action}-volume-value`).value = `${amount}%`;
   }
-  document.addEventListener('song-music-change', updateMusicControls);
+  document.addEventListener('song-music-change', () => updateSettingControl('music', music));
+  document.addEventListener('song-sfx-change', () => updateSettingControl('sound', sfx));
   byId('enter-city').addEventListener('click', enterCity);
   byId('city-home').addEventListener('click', () => { endPlacement(); show('home'); });
   byId('city-build').addEventListener('click', () => { endPlacement(); openCatalog(); });
   byId('city-expand').addEventListener('click', () => openExpansion());
+  byId('city-pop-details').addEventListener('click', () => openLedger('population'));
+  byId('city-local-pop-details').addEventListener('click', () => openLedger('population'));
+  byId('city-income-details').addEventListener('click', () => openLedger('income'));
   byId('city-medals').addEventListener('click', openAchievements);
+  byId('rotate-placement').addEventListener('click', () => rotatePlacement(otherRotation(placementRotation)));
   byId('cancel-placement').addEventListener('click', endPlacement);
   byId('resume-city-build').addEventListener('click', () => show('build'));
-  byId('leave-build').addEventListener('click', () => show('city'));
+  byId('leave-build').addEventListener('click', leaveBuild);
   releaseControl.addEventListener('click', release);
   byId('enter-challenge').addEventListener('click', () => {
     if (!window.SongTownChallenge) return;
@@ -5962,8 +6824,9 @@ function placeSongTownSprite(item, rectangles, options = {}) {
   document.addEventListener('resume', () => setIncomeActive(!document.hidden));
   setInterval(accrueIncome, 500);
   setInterval(() => {
-    if (!document.hidden && page === 'city' && core.state.buildings.length && !reducedMotion.matches) map?.draw(core.state, placement);
+    if (!document.hidden && page === 'city' && core.state.buildings.length && !reducedMotion.matches) drawCityMap();
   }, 125);
+  byId('bridge-build-requirement').textContent = bridgeRequirement;
   updateCity();
 })();
 

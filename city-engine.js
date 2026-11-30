@@ -31,11 +31,12 @@
     精良: { minAccuracy: 80, population: 1.5, income: 1.15, pavilion: .15 },
     精品: { minAccuracy: 95, population: 2, income: 1.30, pavilion: .20 },
   };
+  const bridgeMinAccuracy = qualityScale.精良.minAccuracy;
   const ECONOMY_VERSION = 2;
   const FOOTPRINT_VERSION = 3;
   const START_CASH = 600;
-  const defaultLandPrices = [0, 540, 1350, 2700, 5400];
-  const defaultIncomeTargets = [0, 60, 150, 300, 600];
+  const defaultLandPrices = [0, 700, 1800, 3600, 7200];
+  const defaultIncomeTargets = [0, 100, 250, 500, 1000];
   const freeStarterTypes = new Set(['house1', 'produce', 'pavilion']);
   const EPSILON = .000001;
 
@@ -124,6 +125,20 @@
       return [type, artwork ? Object.freeze({ ...entry, pieces: cells.length }) : entry];
     })));
 
+    function canRotate(type) {
+      const entry = catalog[type];
+      return Boolean(entry && entry.kind !== 'bridge' && entry.w !== entry.h);
+    }
+
+    function footprint(type, rotation) {
+      const { w, h } = catalog[type];
+      return rotation === 90 ? { w: h, h: w } : { w, h };
+    }
+
+    function moveFee(type) {
+      return (catalog[type]?.cost ?? 0) * 3 / 10;
+    }
+
     function blueprintFor(type, kind) {
       return layouts[type]?.[kind === 'upgrade' ? 'upgrade' : 'full'];
     }
@@ -180,8 +195,11 @@
         state.qualified = initialQualification.map((qualified, id) =>
           qualified || state.owned[id] || Boolean(saved.qualified?.[id]));
         state.qualificationProgress = state.qualified.map((qualified, id) => {
-          const progress = saved.qualificationProgress?.[id];
           if (qualified) return qualificationSeconds;
+          // Partial time at an older, lower revenue target cannot certify a higher target.
+          const recordedTarget = saved.qualificationTargets?.[id] ?? plan.incomeTargets?.[id];
+          if (!Number.isFinite(recordedTarget) || recordedTarget < incomeTargets[id]) return 0;
+          const progress = saved.qualificationProgress?.[id];
           return Number.isFinite(progress) ? Math.max(0, Math.min(progress, qualificationSeconds)) : 0;
         });
         const pending = saved.pending;
@@ -201,8 +219,8 @@
         state.savedAt = saved.savedAt ?? null;
         state.started = saved.started ?? Boolean(saved.savedAt);
         for (const site of [...state.buildings, ...(state.pending ? [state.pending] : [])]) {
-          if (!/^house[123]$/.test(site.type) && site.type !== 'produce') continue;
-          const {w, h} = catalog[site.type];
+          if (!/^house[123]$/.test(site.type) && site.type !== 'produce' && !canRotate(site.type)) continue;
+          const {w, h} = footprint(site.type, site.rotation);
           if (site.w !== w || site.h !== h) { site.w = w; site.h = h; migratedFootprints = true; }
         }
         if (saved.footprintVersion !== FOOTPRINT_VERSION) migratedFootprints = true;
@@ -218,7 +236,7 @@
     function save() {
       try {
         state.savedAt = clock();
-        store?.setItem(key, JSON.stringify(state));
+        store?.setItem(key, JSON.stringify({ ...state, qualificationTargets: incomeTargets }));
       } catch {
         // Keep this session playable when browser storage is unavailable.
       }
@@ -241,13 +259,20 @@
       return active;
     }
 
+    function hasBridgeAccess(id) {
+      const active = activeRegions();
+      return plan.bridges.some(({from, to}, index) => state.bridges[index]
+        && ((to === id && active[from]) || (from === id && active[to])));
+    }
+
     const qualityOf = site => qualityScale[site.quality] || qualityScale.普通;
 
-    function summary() {
-      const active = activeRegions();
+    function cityEconomy(active, sites, includeContributions) {
       const regionPopulation = Array(regionCount).fill(0);
       const regionIncome = Array(regionCount).fill(0);
-      const buildings = state.buildings.filter(site => active[site.region]);
+      const contributions = includeContributions
+        ? plan.regions.map(() => ({population: [], income: []})) : null;
+      const buildings = sites.filter(site => active[site.region]);
       const pavilions = buildings.filter(site => catalog[site.type].populationInfluence);
       for (const site of buildings) {
         const population = catalog[site.type].population || 0;
@@ -257,7 +282,9 @@
           if (source.region !== site.region || distance(site, source) > influenceRadius) continue;
           bonus = Math.max(bonus, qualityOf(source).pavilion);
         }
-        regionPopulation[site.region] += Math.floor(population * qualityOf(site).population * (1 + bonus) + EPSILON);
+        const amount = Math.floor(population * qualityOf(site).population * (1 + bonus) + EPSILON);
+        regionPopulation[site.region] += amount;
+        contributions?.[site.region].population.push({site, amount});
       }
       const operating = buildings.filter(site => catalog[site.type].income > 0
         && regionPopulation[site.region] >= catalog[site.type].minPopulation);
@@ -273,8 +300,17 @@
           }
         }
         const bonus = Object.values(received).reduce((sum, value) => sum + value, 0);
-        regionIncome[site.region] += entry.income * qualityOf(site).income * (1 + bonus);
+        const amount = entry.income * qualityOf(site).income * (1 + bonus);
+        regionIncome[site.region] += amount;
+        contributions?.[site.region].income.push({site, amount});
       }
+      return {regionPopulation, regionIncome, contributions, buildingCount: buildings.length};
+    }
+
+    function summary({includeContributions = false} = {}) {
+      const active = activeRegions();
+      const {regionPopulation, regionIncome, contributions, buildingCount} =
+        cityEconomy(active, state.buildings, includeContributions);
       const population = regionPopulation.reduce((sum, value) => sum + value, 0);
       const income = regionIncome.reduce((sum, value) => sum + value, 0);
       const regions = plan.regions.map(region => ({
@@ -290,8 +326,44 @@
         qualificationSeconds,
       }));
       const openRegions = active.filter(Boolean).length;
-      return { cash: state.cash, population, income, regionPopulation, regionIncome, active, regions,
-        owned: [...state.owned], openRegions, buildingCount: buildings.length };
+      return { cash: state.cash, population, income, regionPopulation, regionIncome, active, regions, contributions,
+        owned: [...state.owned], openRegions, buildingCount };
+    }
+
+    function influencePreview(type, site, {sourceId} = {}) {
+      const entry = catalog[type];
+      if (!(entry?.influence || entry?.populationInfluence) || !site) return null;
+      const {x, y, w, h, region} = site;
+      if (![x, y, w, h, region].every(Number.isInteger) || w < 1 || h < 1) return null;
+      const original = sourceId === undefined ? null : state.buildings.find(item => item.id === Number(sourceId));
+      if (sourceId !== undefined && original?.type !== type) return null;
+      const active = activeRegions();
+      const inactive = {radius: influenceRadius, active: false, income: 0, population: 0, affected: []};
+      if (!active[region]) return inactive;
+
+      const source = {type, x, y, w, h, region, quality: original?.quality ?? '普通'};
+      const neighbors = state.buildings.filter(item => item !== original && item.region === region);
+      const before = cityEconomy(active, neighbors, true).contributions[region];
+      const forecast = cityEconomy(active, [...neighbors, source], true);
+      if (forecast.regionPopulation[region] < entry.minPopulation) return inactive;
+      const after = forecast.contributions[region];
+
+      function increases(field) {
+        const previous = new Map(before[field].map(({site, amount}) => [site, amount]));
+        return after[field].flatMap(({site, amount}) => {
+          const change = amount - (previous.get(site) ?? 0);
+          return site !== source && change > EPSILON ? [{site, amount: change}] : [];
+        });
+      }
+
+      const population = increases('population');
+      const income = increases('income');
+      // A pavilion can reopen shops beyond its radius through district population.
+      const direct = entry.populationInfluence ? population : income;
+      const affected = direct.filter(({site}) => distance(source, site) <= influenceRadius)
+        .map(({site, amount}) => ({site, population: entry.populationInfluence ? amount : 0, income: entry.influence ? amount : 0}));
+      const total = changes => changes.reduce((sum, change) => sum + change.amount, 0);
+      return {radius: influenceRadius, active: true, income: total(income), population: total(population), affected};
     }
 
     function updateQualifications(income, elapsed = 0) {
@@ -352,43 +424,57 @@
       return !state.firstBuildUsed && freeStarterTypes.has(type);
     }
 
-    function canPlace(type, x, y) {
+    function canPlace(type, x, y, rotation = 0) {
       const entry = catalog[type];
       if (!entry || entry.kind === 'bridge') return fail('请选择可摆放的建筑。');
       if (state.pending) return fail('请先结束当前施工。');
+      if (rotation !== 0 && (rotation !== 90 || !canRotate(type))) {
+        return fail('这种建筑不支持所选方向。');
+      }
       const city = summary();
-      const site = placementSite(type, { x, y, w: entry.w, h: entry.h }, city.active);
+      const site = placementSite(type, { x, y, ...footprint(type, rotation), rotation }, city.active);
       if (!site.ok) return site;
       if (city.regionPopulation[site.region] < entry.minPopulation) {
-        return fail(`本区需达 ${entry.minPopulation} 人才能建造${entry.label}。`);
+        return {...site, ...fail(`本区需达 ${entry.minPopulation} 人才能建造${entry.label}。`)};
       }
       const free = canStartFree(type);
       const cost = free ? 0 : entry.cost;
-      if (!fundsFor(cost)) return fail(`资金不足，需 ${cost} 钱。`);
+      if (!fundsFor(cost)) return {...site, ...fail(`资金不足，需 ${cost} 钱。`)};
       return { ...site, cost, free };
     }
 
-    function canMove(id, x, y) {
+    function canMove(id, x, y, rotation) {
       if (state.pending) return fail('请先结束当前施工。');
       const building = state.buildings.find(site => site.id === Number(id));
       if (!building) return fail('请选择可移动的建筑。');
       const active = activeRegions();
       if (!active[building.region]) return fail('建筑所在城区失联，恢复连通后才能移动。');
-      const site = placementSite(building.type, { x, y, w: building.w, h: building.h }, active, building.id);
-      return site.ok ? { ...site, building, cost: 0 } : site;
+      const currentRotation = building.rotation ?? 0;
+      const nextRotation = rotation ?? currentRotation;
+      if (![0, 90].includes(nextRotation) || (nextRotation !== currentRotation && !canRotate(building.type))) {
+        return fail('这种建筑不支持所选方向。');
+      }
+      const size = nextRotation === currentRotation
+        ? { w: building.w, h: building.h } : footprint(building.type, nextRotation);
+      const site = placementSite(building.type, { x, y, ...size, rotation: nextRotation }, active, building.id);
+      if (!site.ok) return site;
+      const moved = building.x !== x || building.y !== y || currentRotation !== nextRotation;
+      const fee = moved ? moveFee(building.type) : 0;
+      if (!fundsFor(fee)) return {...site, ...fail(`资金不足，拆迁费需 ${fee} 钱。`), fee};
+      return { ...site, building, moved, fee, cost: fee };
     }
 
-    function move(id, x, y) {
-      const site = canMove(id, x, y);
+    function move(id, x, y, rotation) {
+      const site = canMove(id, x, y, rotation);
       if (!site.ok) return site;
-      const { building, region } = site;
-      const moved = building.x !== x || building.y !== y;
+      const { building, w, h, region, moved, fee } = site;
       if (moved) {
-        Object.assign(building, { x, y, region });
+        charge(fee);
+        Object.assign(building, { x, y, w, h, region, rotation: site.rotation });
         updateQualifications(summary().income);
         save();
       }
-      return { ok: true, building, moved, cost: 0 };
+      return { ok: true, building, moved, fee, cost: fee };
     }
 
     function begin(type, site, details) {
@@ -405,11 +491,11 @@
       return { ok: true, pending: state.pending };
     }
 
-    function start(type, x, y) {
-      const placement = canPlace(type, x, y);
+    function start(type, x, y, rotation = 0) {
+      const placement = canPlace(type, x, y, rotation);
       if (!placement.ok) return placement;
       const { w, h, region, cost, free } = placement;
-      return begin(type, { x, y, w, h, region },
+      return begin(type, { x, y, w, h, region, rotation },
         { kind: 'building', price: catalog[type].cost, paid: cost, free });
     }
 
@@ -449,10 +535,7 @@
       const id = Number(regionId);
       if (!plan.regions[id] || !Number.isInteger(id)) return fail('请选择有效的城区。');
       if (state.owned[id]) return fail('这片土地已购入。');
-      const active = activeRegions();
-      const hasAccess = plan.bridges.some(({ from, to }, i) => state.bridges[i]
-        && ((to === id && active[from]) || (from === id && active[to])));
-      if (!hasAccess) return fail('请先建好通往这片土地的桥梁。');
+      if (!hasBridgeAccess(id)) return fail('请先建好通往这片土地的桥梁。');
       if (!state.qualified[id]) {
         return fail(`全城每分钟收益达到 ${incomeTargets[id]} 钱并连续维持 ${qualificationSeconds} 秒后，才能购地。`);
       }
@@ -474,11 +557,11 @@
         state.bridges[index] = bridge;
         return { bridge, invested: price };
       }
-      const { type, x, y, w, h, region, quality } = project;
+      const { type, x, y, w, h, region, quality, rotation = 0 } = project;
       const old = project.kind === 'upgrade' ? state.buildings.find(site => site.id === project.targetId) : null;
       const firstPayment = project.free ? 0 : project.price;
       const invested = (old ? old.invested ?? catalog[old.type].cost : 0) + firstPayment;
-      const building = { id: old?.id ?? state.nextId++, type, x, y, w, h, region, quality, invested };
+      const building = { id: old?.id ?? state.nextId++, type, x, y, w, h, region, quality, invested, rotation };
       if (old) state.buildings[state.buildings.indexOf(old)] = building;
       else state.buildings.push(building);
       return { building, invested };
@@ -490,7 +573,7 @@
       if (project.failed) return fail('当前工程已中断。');
       if (!Number.isFinite(offset)) return fail('落点无效。');
       const error = Math.abs(offset);
-      const points = error <= .05 ? 10 : error <= .15 ? 8 : error <= .30 ? 6 : 0;
+      const points = error <= .05 ? 10 : error <= .13 ? 8 : error <= .27 ? 6 : 0;
       const grade = points === 10 ? 'perfect' : points === 8 ? 'normal' : points === 6 ? 'pass' : 'miss';
       const gradeLabel = { perfect: '完美', normal: '良好', pass: '及格', miss: '不及格' }[grade];
       project.attempts += 1;
@@ -503,18 +586,24 @@
       project.quality = project.score * 100 >= maximum * qualityScale.精品.minAccuracy ? '精品'
         : project.score * 100 >= maximum * qualityScale.精良.minAccuracy ? '精良' : '普通';
 
-      const completed = project.placed >= project.total;
+      const allPlaced = project.placed >= project.total;
+      if (allPlaced && project.kind === 'bridge' && project.score * 100 < maximum * bridgeMinAccuracy) {
+        project.failed = true;
+        project.failureReason = 'bridge-quality';
+      }
+      const completed = allPlaced && !project.failed;
       const result = completed ? complete(project) : {};
       if (completed) updateQualifications(summary().income);
       save();
       return { ok: true, grade, gradeLabel, points, accepted: points > 0, completed,
-        failed: project.failed, exhausted: project.failed && project.continued,
+        failed: project.failed, exhausted: project.failed && (project.continued || Boolean(project.failureReason)),
         pending: state.pending, quality: project.quality, accuracy: project.accuracy, ...result };
     }
 
     function continueBuild() {
       const project = state.pending;
       if (!project?.failed) return fail('当前没有等待续建的工程。');
+      if (project.failureReason === 'bridge-quality') return fail('桥梁精度未达标，请重新开工。');
       if (project.continued) return fail('这项工程已经使用过续建机会。');
       const price = project.continueCost;
       if (!fundsFor(price)) return fail(`续建需 ${price} 钱，现有收入会继续结算。`);
@@ -540,14 +629,19 @@
       const next = catalog[building?.type]?.upgrade;
       if (!next) return fail('请选择可升层的一层或两层民居。');
       if (building.quality !== '精品') return fail('只有精品民居可以升层。');
-      if (!activeRegions()[building.region]) return fail('城区恢复连通后才能升级。');
+      const active = activeRegions();
+      if (!active[building.region]) return fail('城区恢复连通后才能升级。');
       const price = catalog[next].cost - catalog[building.type].cost;
       if (!fundsFor(price)) return fail(`升层需补差价 ${price} 钱。`);
-      const {w, h} = catalog[next];
+      const rotation = building.rotation ?? 0;
+      const {w, h} = footprint(next, rotation);
+      const xs = w > building.w ? [building.x, building.x - (w - building.w)] : [building.x];
       const ys = h > building.h ? [building.y - (h - building.h), building.y] : [building.y];
       for (const y of ys) {
-        const site = placementSite(next, {x:building.x, y, w, h}, activeRegions(), building.id);
-        if (site.ok) return {...site, next, price, building};
+        for (const x of xs) {
+          const site = placementSite(next, {x, y, w, h, rotation}, active, building.id);
+          if (site.ok) return {...site, next, price, building};
+        }
       }
       return fail('升层需要同一地块内相邻空地，不能覆盖其他建筑。');
     }
@@ -555,8 +649,8 @@
     function startUpgrade(id) {
       const site = canUpgrade(id);
       if (!site.ok) return site;
-      const {next, price, building, x, y, w, h, region} = site;
-      return begin(next, {x, y, w, h, region},
+      const {next, price, building, x, y, w, h, region, rotation} = site;
+      return begin(next, {x, y, w, h, region, rotation},
         {kind:'upgrade', targetId:building.id, price, paid:price, free:false});
     }
 
@@ -599,8 +693,8 @@
     readSave();
     if (migratedEconomy || migratedFootprints) save();
     updateQualifications(summary().income);
-    return { state, catalog, summary, blueprintFor, qualityPreview, canStartFree, canPlace, start, startBridge, buyRegion, drop, continueBuild,
-      abandon, remove, canUpgrade, startUpgrade, tick, reset, beginSession, canMove, move, replaceBridge };
+    return { state, catalog, summary, blueprintFor, qualityPreview, influencePreview, canRotate, footprint, canStartFree, canPlace, start, startBridge, bridgeMinAccuracy, buyRegion, drop, continueBuild,
+      abandon, remove, canUpgrade, startUpgrade, tick, reset, beginSession, canMove, move, moveFee, replaceBridge };
   }
 
   window.SongTownCore = { create };

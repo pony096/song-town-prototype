@@ -47,7 +47,7 @@ const style = `${fontStyles}\n${seasonalFontStyles}\n:root {\n${vars}\n}\n${text
 const modules = [
   'assets/song-town-progressive-plan.js', 'assets/song-town-shoreline.js', 'assets/song-town-landscape.js',
   'assets/song-town-waterfront.js', 'assets/song-town-grid-fit.js', 'city-engine.js', 'city-map.js',
-  'pendulum.js', 'music.js', 'achievements.js', 'challenge-motion.js', 'challenge.js', 'app.js',
+  'pendulum.js', 'sfx.js', 'music.js', 'achievements.js', 'challenge-motion.js', 'challenge.js', 'app.js',
 ];
 const code = [`window.songPrototypeAssets = ${JSON.stringify(assets)};`, ...modules.map(name => `// ${name}\n${text(name)}`)]
   .join('\n;\n').replace(/<\/script/gi, '<\\/script');

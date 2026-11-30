@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  function create({canvas, plan, terrain, art, people, fit, onTap, banks, initialActive, repaintTerrain}) {
+  function create({canvas, plan, terrain, art, people, fit, onTap, banks, initialActive, repaintTerrain, regionAt, onRegionChange}) {
     const ctx = canvas.getContext('2d', {alpha: false});
     const size = {width: 0, height: 0, dpr: 1};
     const insets = terrain.worldInsets || {};
@@ -46,7 +46,11 @@
     let frame = 0;
     let state = null;
     let placement = null;
+    let influence = null;
+    let populationShortfalls = null;
     let pendingFocus = plan.regions[0].id;
+    let reportCameraRegion = false;
+    let lastWheelAt = -Infinity;
     let active = initialActive ?? new Set([plan.regions[0].id]);
     canvas.style.touchAction = 'none';
 
@@ -82,6 +86,8 @@
       camera.zoom = clamp(Math.min(size.width / (width + 3), size.height / (height + 4)) / base, 1, 4.8);
       [camera.x, camera.y] = region.view || region.marker;
       pendingFocus = null;
+      reportCameraRegion = false;
+      onRegionChange?.(region.id);
       queue();
     }
 
@@ -258,27 +264,33 @@
       }
     }
 
-    function drawBuildings(buildings, scene) {
-      for (const item of buildings) {
-        const assetId = item.type || item.id;
-        if (!art.rects[assetId]) continue;
-        const {width, height, baseInset = .15} = fit({...item, id: assetId}, art.rects, {assetId});
-        const center = item.x + item.w / 2;
-        const baseline = item.y + item.h - baseInset;
-        scene.push({depth:baseline, order:0, paint() {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(item.x, item.y, item.w, item.h);
-          ctx.clip();
-          ctx.fillStyle = '#55402d39';
-          ctx.beginPath();
-          ctx.ellipse(center + .03, baseline, width * .47, Math.min(.105, baseInset), 0, 0, Math.PI * 2);
-          ctx.fill();
-          if (assetId === 'boat' && !unlocked(item.region)) ctx.filter = 'grayscale(1) brightness(.8)';
-          sprite(assetId, center - width / 2, baseline - height, width, height);
-          ctx.restore();
-        }});
-      }
+    function buildingLayer(item, opacity = 1) {
+      const assetId = item.type || item.id;
+      if (!art.rects[assetId]) return null;
+      const {x, y, w, h} = item;
+      const rotated = item.rotation === 90;
+      const artWidth = rotated ? h : w;
+      const artHeight = rotated ? w : h;
+      const {width, height, baseInset = .15} = fit({id:assetId, w:artWidth, h:artHeight}, art.rects, {assetId});
+      const spriteX = rotated ? x + baseInset + height / 2 : x + w / 2;
+      const spriteTop = rotated ? y + (h - width) / 2 : Math.max(y, y + h - baseInset - height);
+      return {depth:y + h - baseInset, order:0, spriteX, spriteTop, paint() {
+        ctx.save();
+        ctx.globalAlpha *= opacity;
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.translate(x + w / 2, y + h / 2);
+        if (rotated) ctx.rotate(Math.PI / 2);
+        const baseline = artHeight / 2 - baseInset;
+        ctx.fillStyle = '#55402d39';
+        ctx.beginPath();
+        ctx.ellipse(.03, baseline, width * .47, Math.min(.105, baseInset), 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (assetId === 'boat' && !unlocked(item.region)) ctx.filter = 'grayscale(1) brightness(.8)';
+        sprite(assetId, -width / 2, baseline - height, width, height);
+        ctx.restore();
+      }};
     }
 
     function drawPlantings(scene, position) {
@@ -299,9 +311,14 @@
       }
     }
 
-    function highlight(rect, line, fill, scale) {
+    function highlight(rect, line, fill, scale, outline) {
       if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return;
       const {x, y, w = 1, h = 1} = rect;
+      if (outline) {
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.8 / scale;
+        ctx.strokeRect(x + .05, y + .05, w - .1, h - .1);
+      }
       ctx.strokeStyle = line;
       ctx.fillStyle = fill;
       ctx.lineWidth = 1.8 / scale;
@@ -344,7 +361,9 @@
         if (x < -80 || x > size.width + 80 || y < -30 || y > size.height + 30) continue;
         const index = plan.bridges.findIndex(bridge => bridge.to === region.id);
         const adjacent = index >= 0 && unlocked(plan.bridges[index].from);
-        const status = state?.owned?.[region.id] ? '失联' : adjacent ? (bridgeBuilt(index) ? '待购地' : '待建桥') : '未解锁';
+        let status = '未解锁';
+        if (state?.owned?.[region.id]) status = '失联';
+        else if (adjacent) status = bridgeBuilt(index) ? '待购地' : '待建桥';
         const text = region.name + ' · ' + status;
         ctx.font = titleFont;
         const width = ctx.measureText(text).width + 14;
@@ -360,10 +379,42 @@
       }
     }
 
+    function drawClosedLabels(position, labels) {
+      ctx.save();
+      ctx.font = '700 10px "QingNiaoHuaGuangJianFangSong", "Songti SC", SimSun, serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      for (const {spriteX, spriteTop, w} of labels) {
+        const x = position.x + spriteX * position.scale;
+        const top = position.y + spriteTop * position.scale;
+        if (x < 0 || x > size.width || top + position.scale < 0 || top > size.height) continue;
+        const compact = w * position.scale < 14;
+        const width = compact ? 9 : 27;
+        const height = compact ? 9 : 14;
+        const y = Math.max(height / 2 + 1, top - height / 2 + 2);
+        ctx.beginPath();
+        ctx.roundRect(x - width / 2, y - height / 2, width, height, compact ? 4 : 2.5);
+        ctx.fillStyle = '#913f30';
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#ffedc0';
+        ctx.stroke();
+        ctx.fillStyle = '#fff4d7';
+        if (compact) ctx.fillRect(x - 2.35, y - .6, 4.7, 1.2);
+        else ctx.fillText('停业', x, y + .5);
+      }
+      ctx.restore();
+    }
+
     function paint() {
       frame = 0;
       if (!size.width || !size.height) return;
       const position = view();
+      if (reportCameraRegion) {
+        reportCameraRegion = false;
+        const regionId = regionAt?.(Math.floor(camera.x), Math.floor(camera.y));
+        if (regionId >= 0) onRegionChange?.(regionId);
+      }
       const {scale} = position;
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
       ctx.fillStyle = '#258c91';
@@ -379,17 +430,49 @@
       drawGrid(scale, buildings);
       drawBridges(scale);
       const scene = [];
+      const closedLabels = [];
       drawPeople(buildings, scene);
-      drawBuildings(buildings, scene);
+      for (const item of buildings) {
+        if (placement?.exact && placement.valid && placement.buildingId === item.id) continue;
+        const layer = buildingLayer(item);
+        if (!layer) continue;
+        scene.push(layer);
+        if (populationShortfalls?.has(item.id)) {
+          closedLabels.push({spriteX:layer.spriteX, spriteTop:layer.spriteTop, w:item.w});
+        }
+      }
       drawPlantings(scene, position);
       scene.sort((a,b) => a.depth-b.depth || a.order-b.order);
       for (const item of scene) item.paint();
       drawLocked(scale);
       highlight(state?.pending, '#bc7f31', '#d9a65b36', scale);
-      if (placement) highlight(placement, placement.valid ? '#287455' : '#af4938',
-        placement.valid ? '#56a67750' : '#c360504d', scale);
+      if (influence) {
+        if (!placement) highlight(influence.source, '#80dbb1', '#64ba9c16', scale);
+        for (const {site} of influence.affected) {
+          highlight(site, '#ffe193', '#ffde963c', scale, '#654821');
+        }
+      }
+      if (placement) {
+        const stroke = placement.valid ? '#287455' : '#af4938';
+        highlight(placement, stroke, placement.valid ? '#56a67770' : '#c3605060', scale);
+        const {x, y, w, h} = placement;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1 / scale;
+        ctx.beginPath();
+        for (let col = 1; col < w; col += 1) {
+          ctx.moveTo(x + col, y + .05);
+          ctx.lineTo(x + col, y + h - .05);
+        }
+        for (let row = 1; row < h; row += 1) {
+          ctx.moveTo(x + .05, y + row);
+          ctx.lineTo(x + w - .05, y + row);
+        }
+        ctx.stroke();
+        if (placement.valid) buildingLayer(placement, .64)?.paint();
+      }
       ctx.restore();
       drawRegionLabels(position);
+      drawClosedLabels(position, closedLabels);
       canvas.dataset.mapZoom = camera.zoom.toFixed(3);
     }
 
@@ -412,6 +495,7 @@
       camera.zoom = clamp(zoom, 1, 5.5);
       camera.x = anchor.x + (size.width / 2 - point.x) / (base * camera.zoom);
       camera.y = anchor.y + (size.height / 2 - point.y) / (base * camera.zoom);
+      reportCameraRegion = true;
       queue();
     }
 
@@ -430,6 +514,7 @@
       if (pointers.size === 1) {
         gesture = {start: point, last: point, moved: false};
       } else {
+        if (!gesture?.moved) window.SongTownSfx?.play('map-pinch');
         const center = pair();
         gesture = {pinch: true, zoom: camera.zoom, span: center.span, anchor: worldPoint(center, view())};
       }
@@ -444,11 +529,13 @@
         return;
       }
       if (!gesture.moved && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 5) return;
+      if (!gesture.moved) window.SongTownSfx?.play('map-drag');
       const {scale} = view();
       camera.x -= (point.x - gesture.last.x) / scale;
       camera.y -= (point.y - gesture.last.y) / scale;
       gesture.last = point;
       gesture.moved = true;
+      reportCameraRegion = true;
       queue();
     });
     function endPointer(event) {
@@ -477,6 +564,8 @@
     listen('wheel', event => {
       if (!size.width) return;
       event.preventDefault();
+      if (event.deltaY && event.timeStamp - lastWheelAt > 180) window.SongTownSfx?.play('map-pinch');
+      lastWheelAt = event.timeStamp;
       const point = local(event);
       const position = view();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1;
@@ -489,9 +578,11 @@
     resize();
 
     return {
-      draw(nextState, nextPlacement) {
+      draw(nextState, nextPlacement, nextInfluence = null, nextPopulationShortfalls = null) {
         state = nextState;
         placement = nextPlacement;
+        influence = nextInfluence;
+        populationShortfalls = nextPopulationShortfalls;
         const previous = active;
         const first = plan.regions[0].id;
         const reachable = [first];
@@ -510,6 +601,10 @@
       },
       focus,
       resize,
+      screenY({y, h}) {
+        const position = view();
+        return canvas.getBoundingClientRect().top + position.y + (y + h / 2) * position.scale;
+      },
       destroy() {
         controller.abort();
         observer.disconnect();
