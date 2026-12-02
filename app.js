@@ -13,6 +13,7 @@
   const bridgeRequirement = `桥梁须达到精良及以上（精度 ≥${core.bridgeMinAccuracy}%）才可建成`;
   const formatter = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 2});
   const currency = value => formatter.format(Math.max(0, value));
+  const numberText = value => `<span class="numeric">${value}</span>`;
   const ledgerRate = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 5});
   const groupTypes = {
     住宅: ['house1', 'house2', 'house3'],
@@ -43,7 +44,6 @@
   let page = 'home';
   let tab = '住宅';
   let chosen = null;
-  let placementRotation = 0;
   let anchor = null;
   let placement = null;
   let influenceOverlay = null;
@@ -83,6 +83,11 @@
   function closeDrawer(restore = true) {
     drawer.hidden = true;
     if (influenceOverlay) {
+      if (influenceOverlay.inspection) {
+        screens.city.classList.remove('city-screen--influence');
+        byId('influence-map-view').hidden = true;
+        map?.resize();
+      }
       influenceOverlay = null;
       drawCityMap();
     }
@@ -234,37 +239,32 @@
     placing = false;
     movingSite = null;
     chosen = null;
-    placementRotation = 0;
     anchor = null;
     placement = null;
     byId('placement-bar').hidden = true;
     redraw();
   }
 
-  function candidateAt(type, at, exact) {
+  function candidateAt(type, at) {
     const entry = core.catalog[type];
-    const rotation = placementRotation;
-    const {w, h} = core.footprint(type, rotation);
+    const {w, h} = core.footprint(type);
     const spaces = entry.kind === 'dock' ? mapPlan.specialSlots : entry.kind === 'road' ? mapPlan.roads : mapPlan.plots;
     const space = spaces.find(plot => inside(plot, at.x, at.y));
     const settle = (origin, size, span, spot) => Math.max(origin, Math.min(origin + size - span, spot));
-    const fits = !exact && space && w <= space.w && h <= space.h;
+    const fits = space && w <= space.w && h <= space.h;
     const x = fits ? settle(space.x, space.w, w, at.x) : at.x;
     const y = fits ? settle(space.y, space.h, h, at.y) : at.y;
-    const check = movingSite ? core.canMove(movingSite.id, x, y, rotation) : core.canPlace(type, x, y, rotation);
-    const unchanged = check.moved === false;
-    return {type, x, y, w, h, rotation, exact, buildingId: movingSite?.id, region: check.region, valid: check.ok && !unchanged,
-      reason: unchanged && check.ok ? '请选择新位置或旋转占地。' : check.error,
+    const check = movingSite ? core.canMove(movingSite.id, x, y) : core.canPlace(type, x, y);
+    return {type, x, y, w, h, region: check.region, valid: check.ok, reason: check.error,
       cost: check.cost, free: check.free, fee: check.fee};
   }
 
   function updatePlacementBar() {
     const entry = entryOf();
-    const {w, h} = core.footprint(chosen, placementRotation);
+    const {w, h} = core.footprint(chosen);
     const target = {dock:'泊位', road:'道路格'}[entry.kind] ?? '地块';
-    byId('placement-note').textContent = movingSite ?
-      `移动${entry.label} · ${w}×${h} 格` : `选${target} · ${w}×${h} 格`;
-    byId('rotate-placement').hidden = !core.canRotate(chosen);
+    byId('placement-label').textContent = movingSite ? `移动${entry.label}` : `选${target}`;
+    byId('placement-dimensions').textContent = `${w}×${h}`;
     byId('placement-bar').hidden = false;
   }
 
@@ -275,19 +275,6 @@
     placement = null;
     updatePlacementBar();
     redraw();
-  }
-
-  const otherRotation = rotation => rotation === 90 ? 0 : 90;
-
-  function rotatePlacement(rotation) {
-    if (!placing || !core.canRotate(chosen) || placementRotation === rotation) return;
-    placementRotation = rotation;
-    if (placement && anchor) {
-      confirmPlacement(anchor, {playPreview:false, exact:placement.exact});
-      drawerBody.querySelector(`[data-action="orientation-${rotation}"]`).focus({preventScroll:true});
-    } else {
-      updatePlacementBar();
-    }
   }
 
   const thumbs = new Map();
@@ -306,36 +293,28 @@
 
   function catalogDetails(type) {
     const entry = core.catalog[type];
-    const footprint = entry.kind === 'bridge' ? '预设桥位' : `占地 ${entry.w}×${entry.h} 格`;
-    const population = entry.minPopulation ? `本区需 ${currency(entry.minPopulation)} 人` : '无人口门槛';
+    const footprint = entry.kind === 'bridge' ? '预设桥位' : `占地 <span class="numeric">${entry.w}×${entry.h}</span> 格`;
+    const population = entry.minPopulation ? `本区需 <span class="numeric">${currency(entry.minPopulation)}</span> 人` : '无人口门槛';
     const columns = [
-      ...(entry.population ? [{label:'人口', value:row => `+${currency(row.population)} 人`}] : []),
-      ...(entry.income ? [{label:'钱／分', value:row => `+${currency(row.income)}`}] : []),
-      ...(entry.populationInfluence ? [{label:'人口辐射', value:row => `+${currency(row.populationInfluence * 100)}%`}] : []),
-      ...(entry.influence ? [{label:'商业辐射', value:row => `+${currency(row.influence * 100)}%`}] : []),
+      ...(entry.population ? [{label:'人口', value:row => row.population, unit:' 人'}] : []),
+      ...(entry.income ? [{label:'钱／分', value:row => row.income}] : []),
+      ...(entry.populationInfluence ? [{label:'人口辐射', value:row => row.populationInfluence * 100, unit:'%'}] : []),
+      ...(entry.influence ? [{label:'商业辐射', value:row => row.influence * 100, unit:'%'}] : []),
     ];
     const qualities = core.qualityPreview(type);
     const benefits = columns.length ? `<table class="quality-benefits"><caption class="sr-only">品质收益</caption>
       <thead><tr><th scope="col">品质</th>${columns.map(column => `<th scope="col">${column.label}</th>`).join('')}</tr></thead>
       <tbody>${qualities.map((row, index) => {
         const next = qualities[index + 1];
-        const accuracy = index === 0 ? `&lt;${next.minAccuracy}%` : next ? `${row.minAccuracy}%～&lt;${next.minAccuracy}%` : `≥${row.minAccuracy}%`;
-        return `<tr data-quality="${row.quality}"><th scope="row">${row.quality}<small>${accuracy}</small></th>${columns.map(column => `<td>${column.value(row)}</td>`).join('')}</tr>`;
+        const accuracy = index === 0 ? `&lt;${next.minAccuracy}%` : next ? `${row.minAccuracy}%～${next.minAccuracy}%` : `≥${row.minAccuracy}%`;
+        return `<tr data-quality="${row.quality}"><th scope="row">${row.quality}<small class="numeric">${accuracy}</small></th>${columns.map(column => `<td><span class="numeric">+${currency(column.value(row))}</span>${column.unit ?? ''}</td>`).join('')}</tr>`;
       }).join('')}</tbody></table>` : `<p>连通两岸城区。<br>${bridgeRequirement}。</p>`;
-    const rotatable = core.canRotate(type);
-    return `<div class="catalog-detail-facts">${rotatable ? '' : `<span>${footprint}</span>`}<strong>${population}</strong></div>
-      ${rotatable ? orientationChoices(type) : ''}${benefits}${buildingEffect(type)}`;
+    return `<div class="catalog-detail-facts"><span>${footprint}</span><strong>${population}</strong></div>
+      ${roadPlacementHint(entry)}${benefits}${buildingEffect(type)}`;
   }
 
-  const orientations = [0, 90];
-  function orientationChoices(type) {
-    return `<div class="placement-orientation" role="group" aria-label="旋转占地">
-      <span>占地方向</span><div class="orientation-options">${orientations.map(rotation => {
-        const {w, h} = core.footprint(type, rotation);
-        return `<button type="button" aria-pressed="${rotation === placementRotation}" data-action="orientation-${rotation}" data-sfx="switch">
-          <span class="orientation-grid" aria-hidden="true" style="--grid-w:${w};--grid-h:${h}"></span>
-          <span>${w > h ? '横放' : '竖放'} ${w}×${h}</span></button>`;
-      }).join('')}</div></div>`;
+  function roadPlacementHint(entry) {
+    return entry.kind === 'road' ? `<p class="road-placement-hint">${entry.label}摆放在道路格上。</p>` : '';
   }
 
   function catalogPlaceLabel() {
@@ -350,7 +329,6 @@
 
   function openCatalogDetail(type) {
     chosen = type;
-    placementRotation = 0;
     catalogReturn = {
       card: drawerBody.querySelector(`[data-action="pick-${type}"]`),
       scroll: drawerBody.scrollTop,
@@ -365,14 +343,6 @@
   catalogDialog.addEventListener('click', event => {
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'catalog-back') return catalogDialog.close();
-    if (action?.startsWith('orientation-')) {
-      placementRotation = Number(action.slice('orientation-'.length));
-      for (const rotation of orientations) {
-        catalogDialog.querySelector(`[data-action="orientation-${rotation}"]`)
-          .setAttribute('aria-pressed', String(rotation === placementRotation));
-      }
-      return;
-    }
     if (action !== 'catalog-place') return;
     catalogDialog.close();
     if (entryOf().kind === 'bridge') { sfx.play('catalog-open'); return openExpansion(chosen); }
@@ -405,62 +375,62 @@
     keys.forEach(type => { actions[`pick-${type}`] = () => openCatalogDetail(type); });
     const typeCards = keys.map(type => {
       const info = core.catalog[type];
-      return `<button type="button" class="catalog-card" data-action="pick-${type}" data-sfx="blueprint" aria-haspopup="dialog"><b>${info.label}</b><img alt="" src="${thumbnail(type)}"><span>${core.canStartFree(type) ? '首次免费' : `${info.cost} 钱`}</span></button>`;
+      const influence = info.populationInfluence ? '人口辐射' : info.influence ? '商业辐射' : '';
+      const mark = influence ? `<span class="catalog-influence-mark" aria-hidden="true">辐射</span><span class="sr-only">，${influence}</span>` : '';
+      const price = core.canStartFree(type) ? '首次免费' : `${numberText(currency(info.cost))} 钱`;
+      return `<button type="button" class="catalog-card${influence ? ' catalog-card--influence' : ''}" data-action="pick-${type}" data-sfx="blueprint" aria-haspopup="dialog">
+        <b>${info.label}${mark}</b><img alt="" src="${thumbnail(type)}"><span>${price}</span></button>`;
     }).join('');
     panel('选择建筑', `<div class="tabs">${tabs.map((kind, index) => button(`tab-${index}`, kind, {primary: kind === tab, sound:'switch'})).join('')}</div>
       <div class="catalog-grid">${typeCards}</div>`, actions);
     if (suggested) openCatalogDetail(suggested);
   }
 
-  function confirmPlacement(at, {playPreview = true, exact = false} = {}) {
+  function confirmPlacement(at) {
     anchor = at;
-    placement = candidateAt(chosen, at, exact);
+    placement = candidateAt(chosen, at);
     placing = true;
     byId('placement-bar').hidden = true;
     const site = placement;
     const entry = entryOf();
     const influence = influenceAt(chosen, site, movingSite?.id);
     const radiation = influenceDetails(influence, !movingSite);
-    const rotatable = core.canRotate(chosen);
-    const footprint = rotatable ? orientationChoices(chosen) : `<p>占地 ${site.w}×${site.h} 格</p>`;
-    const orientationActions = rotatable ? Object.fromEntries(orientations.map(rotation =>
-      [`orientation-${rotation}`, () => rotatePlacement(rotation)])) : {};
+    const footprint = `<p>占地 ${numberText(`${site.w}×${site.h}`)} 格</p>`;
     const retry = button('retry', '另选位置', {sound:'map'});
     const warning = site.valid ? '' : '<p class="warning" data-error></p>';
-    if (site.valid && playPreview) sfx.play('placement');
+    if (site.valid) sfx.play('placement');
     if (movingSite) {
       const old = movingSite;
       let income = '';
       if (site.valid) {
         const preview = window.SongTownCore.create({plan:mapPlan,store:{getItem:() => JSON.stringify(core.state)}});
         const before = core.summary().income;
-        preview.move(old.id, site.x, site.y, site.rotation);
+        preview.move(old.id, site.x, site.y);
         const delta = preview.summary().income - before;
-        income = `<p>预计全城收益 ${delta < 0 ? '−' : '+'}${currency(Math.abs(delta))} 钱／分钟</p>`;
+        income = `<p>预计全城收益 ${numberText(`${delta < 0 ? '−' : '+'}${currency(Math.abs(delta))}`)} 钱／分钟</p>`;
       }
       const fee = site.valid ? site.fee : core.moveFee(old.type);
-      panel(`${exact ? '原地旋转' : '移动'}${entry.label}`, `${footprint}<p>拆迁费 ${currency(fee)} 钱</p>${income}${radiation}${warning}
-        <div class="action-row">${retry}${button('move', exact ? '确认旋转' : '确认移动', {primary:true, disabled:!site.valid, sound:'none'})}</div>`, {
+      panel(`移动${entry.label}`, `${footprint}<p>拆迁费 ${numberText(currency(fee))} 钱</p>${income}${radiation}${warning}
+        <div class="action-row">${retry}${button('move', '确认移动', {primary:true, disabled:!site.valid, sound:'none'})}</div>`, {
         retry: showPlacement,
-        ...orientationActions,
-        move: () => run(core.move(old.id, site.x, site.y, site.rotation), result => {
-          endPlacement(); closeDrawer(); toast(`已${exact ? '旋转建筑' : '移动建筑'}，支付拆迁费 ${currency(result.fee)} 钱`);
+        move: () => run(core.move(old.id, site.x, site.y), result => {
+          endPlacement(); closeDrawer(); toast(`已移动建筑，支付拆迁费 ${currency(result.fee)} 钱`);
         }, 'build-move'),
       }, site, influence);
     } else {
       panel(entry.label, `${footprint}
-        ${site.valid ? `<p>${site.free ? '本次开工免费，将使用本城的免费机会。' : `开工 ${site.cost} 钱`}</p>` : warning}${radiation}
+        ${site.valid ? `<p>${site.free ? '本次开工免费，将使用本城的免费机会。' : `开工 ${numberText(currency(site.cost))} 钱`}</p>` : warning}${radiation}
         <div class="action-row">${retry}${button('start', '开始搭建', {primary:true, disabled:!site.valid, sound:'none'})}</div>`, {
         retry: showPlacement,
-        ...orientationActions,
-        start: () => run(core.start(site.type, site.x, site.y, site.rotation), () => { endPlacement(); show('build'); }, site.free ? 'build-free' : 'build-start'),
+        start: () => run(core.start(site.type, site.x, site.y), () => { endPlacement(); show('build'); }, site.free ? 'build-free' : 'build-start'),
       }, site, influence);
     }
     if (!site.valid) drawerBody.querySelector('[data-error]').textContent = site.reason;
-    if (!site.valid && playPreview) sfx.play('error');
+    if (!site.valid) sfx.play('error');
   }
 
   function tapMap({x, y}) {
+    if (influenceOverlay?.inspection) return;
     const zone = regionAt(x, y);
     const dock = mapPlan.specialSlots.find(item => inside(item,x,y));
     setViewedRegion(dock?.region ?? zone);
@@ -490,34 +460,54 @@
 
   function openBuilding(site) {
     const entry = core.catalog[site.type];
-    const rotatable = core.canRotate(site.type);
     const upgrade = site.quality === '精品' && entry.upgrade;
     const upgradeSite = upgrade ? core.canUpgrade(site.id) : null;
     const upgradeCost = upgrade ? core.catalog[entry.upgrade].cost - entry.cost : 0;
     const influence = influenceAt(site.type, site, site.id);
     const population = populationShortfalls.get(site.id);
-    panel(entry.label, `<p>${site.quality} · 占地 ${site.w}×${site.h} 格</p>
-      ${population !== undefined ? `<p class="warning">停业 · 本区人口 ${currency(population)} / ${currency(entry.minPopulation)} 人</p>` : ''}
-      <p>移动拆迁费 ${currency(core.moveFee(site.type))} 钱（建筑造价的 30%）</p>
+    panel(entry.label, `<p>${site.quality} · 占地 <span class="numeric">${site.w}×${site.h}</span> 格</p>
+      ${population !== undefined ? `<p class="warning">停业 · 本区人口 ${numberText(`${currency(population)} / ${currency(entry.minPopulation)}`)} 人</p>` : ''}
+      ${roadPlacementHint(entry)}
+      <p class="building-move-fee">移动拆迁费 <span class="numeric">${currency(core.moveFee(site.type))}</span> 钱（建筑造价的 <span class="numeric">30%</span>）</p>
       ${buildingEffect(site.type, site.quality)}${influenceDetails(influence)}${upgrade ? `<p>可升为${core.catalog[entry.upgrade].label}，补 ${upgradeCost} 钱，占地 ${core.catalog[entry.upgrade].w}×${core.catalog[entry.upgrade].h} 格。</p>${!upgradeSite.ok ? `<p class="warning">${upgradeSite.error}</p>` : ''}` : ''}
-      <div class="action-row">${button('move', '移动建筑',{sound:'map'})}${rotatable ? button('site-rotate', '原地旋转', {primary:!upgradeSite?.ok, sound:'switch'}) : ''}${upgrade ? button('upgrade', '原址加层', {primary:true, disabled:!upgradeSite.ok, sound:'none'}) : ''}${button('remove', '拆除',{sound:'open'})}</div>`, {
+      ${influence ? `<div class="action-row">${button('inspect-influence', '查看受益建筑', {primary:true, sound:'open'})}</div>` : ''}
+      <div class="action-row">${button('move', '移动建筑',{sound:'map'})}${upgrade ? button('upgrade', '原址加层', {primary:true, disabled:!upgradeSite.ok, sound:'none'}) : ''}${button('remove', '拆除',{sound:'open'})}</div>`, {
+      'inspect-influence': () => showInfluenceView(influence),
       remove: () => confirmRemoval(site),
-      move: () => beginRelocation(site, false),
-      'site-rotate': () => beginRelocation(site, true),
+      move: () => beginRelocation(site),
       upgrade: () => run(core.startUpgrade(site.id), () => show('build'), 'build-upgrade'),
     }, influence ? site : null, influence);
   }
 
-  function beginRelocation(site, exact) {
+  function showInfluenceView(influence) {
+    const {source, active, affected} = influence;
+    closeDrawer(false);
+    influenceOverlay = {...influence, inspection:true};
+    byId('influence-map-source').textContent = core.catalog[source.type].label;
+    byId('influence-map-count').textContent = !active ? '辐射暂未生效' : affected.length ?
+      `${affected.length} 栋受益` : '暂无受益建筑';
+    screens.city.classList.add('city-screen--influence');
+    byId('influence-map-view').hidden = false;
+    map?.resize();
+    map?.focus(source.region, [source, ...affected.map(({site}) => site)]);
+    drawCityMap();
+    byId('exit-influence-view').focus({preventScroll:true});
+  }
+
+  function exitInfluenceView() {
+    if (!influenceOverlay?.inspection) return;
+    const {source} = influenceOverlay;
+    closeDrawer(false);
+    map?.focus(source.region);
+    byId('city-map').focus({preventScroll:true});
+    const site = core.state.buildings.find(item => item.id === source.id);
+    if (site) openBuilding(site);
+  }
+
+  function beginRelocation(site) {
     movingSite = site;
     chosen = site.type;
-    placementRotation = site.rotation ?? 0;
-    if (exact) {
-      placementRotation = otherRotation(placementRotation);
-      confirmPlacement({x:site.x, y:site.y}, {playPreview:false, exact:true});
-    } else {
-      showPlacement();
-    }
+    showPlacement();
   }
 
   function confirmRemoval(site, index = -1) {
@@ -526,8 +516,8 @@
     const lost = bridge ? city.regions.filter(r => r.id >= site.to && r.active) : [];
     const revenue = lost.reduce((sum, r) => sum + r.income, 0);
     const refund = (site.invested ?? core.catalog[site.type].cost) / 2;
-    panel(`拆除${core.catalog[site.type].label}`, `<p>返还 ${currency(refund)} 钱。</p>
-      ${lost.length ? `<p class="warning">${lost.map(r => r.name).join('、')}会失联，每分钟减少 ${currency(revenue)} 钱。修通桥梁后恢复营业。</p>` : ''}
+    panel(`拆除${core.catalog[site.type].label}`, `<p>返还 ${numberText(currency(refund))} 钱。</p>
+      ${lost.length ? `<p class="warning">${lost.map(r => r.name).join('、')}会失联，每分钟减少 ${numberText(currency(revenue))} 钱。修通桥梁后恢复营业。</p>` : ''}
       <div class="action-row">${button('cancel', '取消',{sound:'close'})}${button('remove', '确认拆除', {primary:true,sound:'none'})}</div>`, {
       cancel: () => bridge ? openBridge(index) : openBuilding(site),
       remove: () => run(core.remove(site.id), result => { closeDrawer(); redraw(); toast(`已拆除，返还 ${currency(result.refund)} 钱`); }, refund > 0 ? 'refund' : 'demolish'),
@@ -564,8 +554,8 @@
     const stateLabel = region.active ? '已连通' : region.owned ? '已购入 · 待恢复连通' :
       canBuy ? '待购地' : '未解锁';
     panel(region.name, `<p>${stateLabel}</p>
-      ${region.owned ? `<p>本区人口 ${region.population} · 收益 +${currency(region.income)}／分钟</p>` : `<p>地价 ${currency(region.price)} 钱。 ${canBuy ? '桥梁已连通。' : '购地前需建通桥梁。'}</p>
-        <p class="${region.qualified ? 'ok' : 'warning'}">${region.qualified ? '收入资格已达成' : `全城收益需达 ${region.incomeTarget} 钱／分钟并持续 ${region.qualificationSeconds} 秒。`}</p>`}
+      ${region.owned ? `<p>本区人口 ${numberText(currency(region.population))} · 收益 ${numberText(`+${currency(region.income)}`)}／分钟</p>` : `<p>地价 ${numberText(currency(region.price))} 钱。 ${canBuy ? '桥梁已连通。' : '购地前需建通桥梁。'}</p>
+        <p class="${region.qualified ? 'ok' : 'warning'}">${region.qualified ? '收入资格已达成' : `全城收益需达 ${numberText(currency(region.incomeTarget))} 钱／分钟并持续 ${numberText(region.qualificationSeconds)} 秒。`}</p>`}
       <div class="action-row">${button('show', '查看位置',{sound:'map'})}
       ${inbound >= 0 && !region.active ? button('bridge', '查看桥梁',{sound:'open'}) : ''}
       ${!region.owned && canBuy ? button('buy', '购买土地', {primary:true, sound:'none'}) : ''}</div>`, {
@@ -580,20 +570,22 @@
     endPlacement();
     const regions = core.summary().regions;
     panel('扩地', `<div class="entry-list">${regions.map(region => `<button type="button" data-action="region-${region.id}" data-sfx="open"><b>${region.name}</b>
-      <span>${region.active ? '已开放' : region.owned ? '失联' : `${region.price} 钱`}</span></button>`).join('')}</div>`,
+      <span>${region.active ? '已开放' : region.owned ? '失联' : `${numberText(currency(region.price))} 钱`}</span></button>`).join('')}</div>`,
     Object.fromEntries(regions.map(region => [`region-${region.id}`, () => openRegion(region.id, preferred)])));
   }
 
   function openLedger(kind) {
     const city = core.summary({includeContributions: true});
     const population = kind === 'population';
-    const measure = value => population ? `${currency(value)} 人` : `${ledgerRate.format(value)} 钱／分钟`;
+    const measure = (value, prefix = '') => population
+      ? `${numberText(prefix + currency(value))} 人`
+      : `${numberText(prefix + ledgerRate.format(value))} 钱／分钟`;
     const firstContributor = city.regions.find(region => region[kind] > 0)?.id;
     const openContributor = city.regions[viewedRegion][kind] === 0 ? firstContributor : viewedRegion;
     const groups = city.regions.map(region => {
       const current = region.id === viewedRegion;
       const sources = city.contributions[region.id][kind];
-      const rows = sources.map(({site, amount}) => `<li><div class="ledger-source-heading"><b>${core.catalog[site.type].label}</b><small class="ledger-source-quality" data-quality="${site.quality || '普通'}">${site.quality || '普通'}</small></div><strong>+${measure(amount)}</strong></li>`).join('');
+      const rows = sources.map(({site, amount}) => `<li><div class="ledger-source-heading"><b>${core.catalog[site.type].label}</b><small class="ledger-source-quality" data-quality="${site.quality || '普通'}">${site.quality || '普通'}</small></div><strong>${measure(amount, '+')}</strong></li>`).join('');
       const empty = region.active ? '本区暂无生效的建筑贡献。' : region.owned ? '本区失联，暂停计入全城。' : '本区尚未开放。';
       return `<details class="ledger-group${current ? ' ledger-group--current' : ''}"${current || region.id === openContributor ? ' open' : ''}>
         <summary><span class="ledger-district"><b>${region.name}</b>${current ? '<small>当前区域</small>' : ''}</span><strong>${measure(region[kind])}</strong></summary>
@@ -605,8 +597,20 @@
 
   function openAchievements() {
     const income = core.summary().income;
-    panel('成就', `<p>当前收益 +${currency(income)} 钱／分钟</p><div class="entry-list">${milestones.map(({amount, name, icon}) =>
-      `<div class="achievement" data-milestone="${amount}"${awards.has(amount) ? ' aria-current="true"' : ''}>${window.SongTownAchievements.icon(icon)}<div class="achievement-copy"><b>${name}</b><small>${currency(amount)} 钱／分钟</small></div><small class="achievement-status">${awards.has(amount) ? '已达成' : ''}</small></div>`).join('')}</div>`);
+    const entries = milestones.map(({amount, name, icon}) => {
+      const earned = awards.has(amount);
+      return `<div class="achievement" data-milestone="${amount}"${earned ? ' aria-current="true"' : ''}>
+        ${window.SongTownAchievements.icon(icon)}
+        <div class="achievement-copy"><b>${name}</b><small><span class="numeric">${currency(amount)}</span> 钱／分钟</small></div>
+        <small class="achievement-status"${earned ? '' : ' hidden'}>
+          <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="8"/><path d="m5.1 9 2.7 2.6 5-5.3"/></svg>
+          <span>已达成</span>
+        </small>
+      </div>`;
+    }).join('');
+    panel('成就', `<p class="achievement-income"><span>当前收益</span>
+      <span class="achievement-income-rate"><strong class="numeric">+${currency(income)}</strong> <span>钱／分钟</span></span>
+    </p><div class="entry-list">${entries}</div>`);
   }
 
   function influenceAt(type, site, sourceId) {
@@ -618,8 +622,8 @@
     if (!preview) return '';
     const {active, radius, affected, income, population} = preview;
     const changes = [
-      population > 0 && `<span>人口 <strong>+${currency(population)}</strong> 人</span>`,
-      income > 0 && `<span>收益 <strong>+${ledgerRate.format(income)}</strong> 钱／分钟</span>`,
+      population > 0 && `<span>人口 <strong class="numeric">+${currency(population)}</strong> 人</span>`,
+      income > 0 && `<span>收益 <strong class="numeric">+${ledgerRate.format(income)}</strong> 钱／分钟</span>`,
     ].filter(Boolean);
     const status = !active ? '当前未生效' : !affected.length ? '暂无建筑获得额外加成' :
       `金框标出 ${affected.length} 栋受益建筑`;
@@ -979,12 +983,13 @@
     const old = { ...flight.project };
     const result = core.drop(flight.offset);
     if (!result.ok) return;
-    const landingSound = {perfect:'build-perfect', normal:'build-great', pass:'build-good', miss:'build-miss'}[result.grade];
+    const landingSound = {perfect:'build-perfect', normal:'build-great', pass:'build-good', miss:'build-fail'}[result.grade];
     const finishSound = old.kind === 'bridge' ? 'bridge-finish' : 'build-finish';
-    sfx.play(result.completed ? finishSound : result.failed ? 'build-stalled' : landingSound);
-    buildFeedback.dataset.grade = result.grade;
-    buildFeedback.textContent = {perfect:'Perfect',normal:'Great',pass:'Good',miss:'Miss'}[result.grade];
+    sfx.play(result.completed ? finishSound : result.failed && result.accepted ? 'build-stalled' : landingSound);
     buildFeedback.getAnimations().forEach(animation => animation.cancel());
+    const word = {perfect:'Perfect', normal:'Good', pass:'Steady', miss:'Fail'}[result.grade];
+    buildFeedback.dataset.grade = word.toLowerCase();
+    buildFeedback.textContent = word;
     buildFeedback.animate(reducedMotion.matches ? [{opacity:1},{opacity:1},{opacity:0}] : [
       {opacity:0, transform:'translate(-50%, -30%) scale(.9)'},
       {opacity:1, transform:'translate(-50%, -50%) scale(1)', offset:.18},
@@ -1033,7 +1038,9 @@
     if (event.target === drawer) byId('close-drawer').click();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !drawer.hidden) byId('close-drawer').click();
+    if (event.key !== 'Escape') return;
+    if (influenceOverlay?.inspection) byId('exit-influence-view').click();
+    else if (!drawer.hidden) byId('close-drawer').click();
   });
   for (const id of ['home-settings','city-settings','build-settings','enter-city','city-build','city-expand',
     'city-pop-details','city-local-pop-details','city-income-details','city-medals','resume-city-build','enter-challenge']) {
@@ -1069,7 +1076,7 @@
   byId('city-local-pop-details').addEventListener('click', () => openLedger('population'));
   byId('city-income-details').addEventListener('click', () => openLedger('income'));
   byId('city-medals').addEventListener('click', openAchievements);
-  byId('rotate-placement').addEventListener('click', () => rotatePlacement(otherRotation(placementRotation)));
+  byId('exit-influence-view').addEventListener('click', exitInfluenceView);
   byId('cancel-placement').addEventListener('click', endPlacement);
   byId('resume-city-build').addEventListener('click', () => show('build'));
   byId('leave-build').addEventListener('click', leaveBuild);
@@ -1108,7 +1115,10 @@
         awards.add(amount);
         persist(saveKey, [...awards]);
         const row = drawerBody.querySelector(`[data-milestone="${amount}"]`);
-        if (row) { row.setAttribute('aria-current', 'true'); row.querySelector('.achievement-status').textContent = '已达成'; }
+        if (row) {
+          row.setAttribute('aria-current', 'true');
+          row.querySelector('.achievement-status').hidden = false;
+        }
         achievementNotice.enqueue(milestone);
       }
     }

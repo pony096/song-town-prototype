@@ -139,7 +139,11 @@ function paintSongWaterfront(ctx, plan, tile, noise) {
     const y = horizontal ? slot.y + (face === 'north' ? slot.h : 0) : slot.y + slot.h / 2;
     const half = along * .45;
     edge(face, x, y, () => {
-      rect(-half, .147, half * 2, depth - .212, '#12495627');
+      const reflection = ctx.createLinearGradient(0, .147 * tile, 0, (depth - .065) * tile);
+      reflection.addColorStop(0, '#344a4433');
+      reflection.addColorStop(.62, '#344a440e');
+      reflection.addColorStop(1, '#344a4400');
+      rect(-half, .147, half * 2, depth - .212, reflection);
       rect(-half, .165, half * 2, .118, '#284f5169');
       rect(-half, -.13, half * 2, .364, '#786e5d');
       masonryRun(-half, -.13, half * 2, .132, 5, 3, seed);

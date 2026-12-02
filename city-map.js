@@ -1,6 +1,9 @@
 (() => {
   'use strict';
 
+  const influenceSourceColors = {edge:'#164938', rim:'#b6ffdf', wash:'#80dbb125'};
+  const influenceBenefitColors = {edge:'#593414', rim:'#ffe37c', wash:'#ffd54d36'};
+
   function create({canvas, plan, terrain, art, people, fit, onTap, banks, initialActive, repaintTerrain, regionAt, onRegionChange}) {
     const ctx = canvas.getContext('2d', {alpha: false});
     const size = {width: 0, height: 0, dpr: 1};
@@ -9,6 +12,11 @@
     const top = -(insets.top || 0);
     const worldWidth = plan.width - left + (insets.right || 0);
     const worldHeight = plan.height - top + (insets.bottom || 0);
+    const cameraInsets = terrain.cameraInsets || insets;
+    const cameraLeft = -(cameraInsets.left || 0);
+    const cameraTop = -(cameraInsets.top || 0);
+    const cameraWidth = plan.width - cameraLeft + (cameraInsets.right || 0);
+    const cameraHeight = plan.height - cameraTop + (cameraInsets.bottom || 0);
     const camera = {x: plan.width / 2, y: plan.height / 2, zoom: 1};
     const coastlines = plan.regions.map(region => {
       const bank = banks?.[region.id];
@@ -40,6 +48,7 @@
     });
 
     const pointers = new Map();
+    const lockedLabels = [];
     const controller = new AbortController();
     let gesture = null;
     let tap = null;
@@ -59,14 +68,14 @@
     }
 
     function view() {
-      const base = Math.min(size.width / worldWidth, size.height / worldHeight);
+      const base = Math.min(size.width / cameraWidth, size.height / cameraHeight);
       const scale = base * camera.zoom;
       const halfX = size.width / (2 * scale);
       const halfY = size.height / (2 * scale);
-      camera.x = halfX * 2 >= worldWidth ? left + worldWidth / 2 :
-        clamp(camera.x, left + halfX, left + worldWidth - halfX);
-      camera.y = halfY * 2 >= worldHeight ? top + worldHeight / 2 :
-        clamp(camera.y, top + halfY, top + worldHeight - halfY);
+      camera.x = halfX * 2 >= cameraWidth ? cameraLeft + cameraWidth / 2 :
+        clamp(camera.x, cameraLeft + halfX, cameraLeft + cameraWidth - halfX);
+      camera.y = halfY * 2 >= cameraHeight ? cameraTop + cameraHeight / 2 :
+        clamp(camera.y, cameraTop + halfY, cameraTop + cameraHeight - halfY);
       return {base, scale, x: size.width / 2 - camera.x * scale, y: size.height / 2 - camera.y * scale};
     }
 
@@ -74,17 +83,27 @@
       if (!frame) frame = requestAnimationFrame(paint);
     }
 
-    function focus(regionId) {
+    function focus(regionId, sites = []) {
       const region = plan.regions.find(item => item.id === regionId);
       if (!region) return;
       if (!size.width || !size.height) {
         pendingFocus = regionId;
         return;
       }
-      const {width, height} = coastlines[region.id];
+      let {width, height} = coastlines[region.id];
+      let center = region.view || region.marker;
+      if (sites.length) {
+        const minX = Math.min(...sites.map(site => site.x));
+        const maxX = Math.max(...sites.map(site => site.x + site.w));
+        const minY = Math.min(...sites.map(site => site.y));
+        const maxY = Math.max(...sites.map(site => site.y + site.h));
+        width = maxX - minX;
+        height = maxY - minY;
+        center = [(minX + maxX) / 2, (minY + maxY) / 2];
+      }
       const {base} = view();
       camera.zoom = clamp(Math.min(size.width / (width + 3), size.height / (height + 4)) / base, 1, 4.8);
-      [camera.x, camera.y] = region.view || region.marker;
+      [camera.x, camera.y] = center;
       pendingFocus = null;
       reportCameraRegion = false;
       onRegionChange?.(region.id);
@@ -277,27 +296,22 @@
       const assetId = item.type || item.id;
       if (!art.rects[assetId]) return null;
       const {x, y, w, h} = item;
-      const rotated = item.rotation === 90;
-      const artWidth = rotated ? h : w;
-      const artHeight = rotated ? w : h;
-      const {width, height, baseInset = .15} = fit({id:assetId, w:artWidth, h:artHeight}, art.rects, {assetId});
-      const spriteX = rotated ? x + baseInset + height / 2 : x + w / 2;
-      const spriteTop = rotated ? y + (h - width) / 2 : Math.max(y, y + h - baseInset - height);
-      return {depth:y + h - baseInset, order:0, spriteX, spriteTop, paint() {
+      const {width, height, baseInset = .15} = fit({id:assetId, w, h}, art.rects, {assetId});
+      const spriteX = x + w / 2;
+      const baseline = y + h - baseInset;
+      const spriteTop = Math.max(y, baseline - height);
+      return {depth:baseline, order:0, spriteX, spriteTop, paint() {
         ctx.save();
         ctx.globalAlpha *= opacity;
         ctx.beginPath();
         ctx.rect(x, y, w, h);
         ctx.clip();
-        ctx.translate(x + w / 2, y + h / 2);
-        if (rotated) ctx.rotate(Math.PI / 2);
-        const baseline = artHeight / 2 - baseInset;
         ctx.fillStyle = '#55402d39';
         ctx.beginPath();
-        ctx.ellipse(.03, baseline, width * .47, Math.min(.105, baseInset), 0, 0, Math.PI * 2);
+        ctx.ellipse(spriteX + .03, baseline, width * .47, Math.min(.105, baseInset), 0, 0, Math.PI * 2);
         ctx.fill();
         if (assetId === 'boat' && !unlocked(item.region)) ctx.filter = 'grayscale(1) brightness(.8)';
-        sprite(assetId, -width / 2, baseline - height, width, height);
+        sprite(assetId, spriteX - width / 2, baseline - height, width, height);
         ctx.restore();
       }};
     }
@@ -320,19 +334,58 @@
       }
     }
 
-    function highlight(rect, line, fill, scale, outline) {
+    function highlight(rect, line, fill, scale) {
       if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y)) return;
       const {x, y, w = 1, h = 1} = rect;
-      if (outline) {
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 3.8 / scale;
-        ctx.strokeRect(x + .05, y + .05, w - .1, h - .1);
-      }
       ctx.strokeStyle = line;
       ctx.fillStyle = fill;
       ctx.lineWidth = 1.8 / scale;
       ctx.strokeRect(x + .05, y + .05, w - .1, h - .1);
       ctx.fillRect(x + .06, y + .06, w - .12, h - .12);
+    }
+
+    function drawInfluenceFrame(site, colors, scale) {
+      const {x, y, w, h} = site;
+      const inset = .07;
+      const innerW = w - inset * 2;
+      const innerH = h - inset * 2;
+      ctx.fillStyle = colors.wash;
+      ctx.fillRect(x + inset, y + inset, innerW, innerH);
+      ctx.strokeStyle = colors.edge;
+      ctx.lineWidth = 5.4 / scale;
+      ctx.strokeRect(x + inset, y + inset, innerW, innerH);
+      ctx.strokeStyle = colors.rim;
+      ctx.lineWidth = 2.8 / scale;
+      ctx.strokeRect(x + inset, y + inset, innerW, innerH);
+    }
+
+    function drawInfluenceMarker(site, position, source = false) {
+      const {scale} = position;
+      const x = Math.round(position.x + (site.x + site.w / 2) * scale);
+      const y = Math.round(position.y + (site.y + site.h - .07) * scale);
+      if (x < 0 || x > size.width || y < 0 || y > size.height) return;
+      const r = site.w * scale < 16 ? 4 : 6;
+      const colors = source ? influenceSourceColors : influenceBenefitColors;
+      ctx.beginPath();
+      if (source) {
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x + r, y);
+        ctx.lineTo(x, y + r);
+        ctx.lineTo(x - r, y);
+        ctx.closePath();
+      } else {
+        ctx.roundRect(x - r, y - r, r * 2, r * 2, Math.min(2, r - 1));
+      }
+      ctx.fillStyle = colors.rim;
+      ctx.fill();
+      ctx.strokeStyle = colors.edge;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      if (!source) {
+        ctx.fillStyle = colors.edge;
+        ctx.fillRect(x - 2.5, y - .65, 5, 1.3);
+        ctx.fillRect(x - .65, y - 2.5, 1.3, 5);
+      }
     }
 
     function drawLocked(scale) {
@@ -359,33 +412,58 @@
     }
 
     function drawRegionLabels(position) {
+      lockedLabels.length = 0;
+      const {scale} = position;
+      const fontSize = clamp(Math.round(10 + scale * .32), 12, 15);
+      ctx.save();
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
-      const titleFont = '400 12px "QingNiaoHuaGuangJianFangSong", "Songti SC", SimSun, serif';
+      const fontFamily = '"QingNiaoHuaGuangJianFangSong", "Songti SC", SimSun, serif';
+      const titleFont = `700 ${fontSize}px ${fontFamily}`;
+      const statusSize = fontSize - 3;
+      const statusFont = `400 ${statusSize}px ${fontFamily}`;
+      const stackedHeight = fontSize + statusSize + 7;
       for (const region of plan.regions) {
-        if (unlocked(region.id)) continue;
-        const [wx, wy] = region.marker || region.view;
-        const x = position.x + wx * position.scale;
-        const y = position.y + wy * position.scale;
+        const locked = !unlocked(region.id);
+        const marker = region.marker || region.view;
+        const zone = region.label;
+        const [wx, wy] = zone ? [zone.x + zone.w / 2, zone.y + zone.h / 2] : marker;
+        const x = position.x + wx * scale;
+        const y = position.y + wy * scale;
         if (x < -80 || x > size.width + 80 || y < -30 || y > size.height + 30) continue;
-        const index = plan.bridges.findIndex(bridge => bridge.to === region.id);
+        const index = locked ? plan.bridges.findIndex(bridge => bridge.to === region.id) : -1;
         const adjacent = index >= 0 && unlocked(plan.bridges[index].from);
-        let status = '未解锁';
-        if (state?.owned?.[region.id]) status = '失联';
-        else if (adjacent) status = bridgeBuilt(index) ? '待购地' : '待建桥';
-        const text = region.name + ' · ' + status;
+        const maxWidth = zone ? zone.w * scale - 2 : Infinity;
+        const maxHeight = zone ? zone.h * scale - 2 : Infinity;
+        const padding = 12;
+        const status = state?.owned?.[region.id] ? '失联'
+          : adjacent ? bridgeBuilt(index) ? '待购地' : '待建桥' : '未解锁';
+        const fullLabel = `${region.name} · ${status}`;
         ctx.font = titleFont;
-        const width = ctx.measureText(text).width + 14;
+        const showInline = locked && ctx.measureText(fullLabel).width + padding <= maxWidth;
+        const showStacked = locked && !showInline && maxHeight >= stackedHeight;
+        const text = showInline ? fullLabel : region.name;
+        const width = Math.min(ctx.measureText(text).width + padding, maxWidth);
+        const height = Math.min(showStacked ? stackedHeight : fontSize + 7, maxHeight);
+        if (width <= padding || height <= 5) continue;
+        const left = x - width / 2;
+        const top = y - height / 2;
         ctx.beginPath();
-        ctx.roundRect(x - width / 2, y - 10, width, 20, 4);
-        ctx.fillStyle = adjacent ? '#3e654a' : '#e5d6b9';
+        ctx.roundRect(left, top, width, height, 4);
+        ctx.fillStyle = adjacent ? '#3e654a' : locked ? '#e5d6b9' : '#f9ebcb';
         ctx.fill();
-        ctx.strokeStyle = adjacent ? '#d9e1a8' : '#886f52';
+        ctx.strokeStyle = adjacent ? '#d9e1a8' : locked ? '#886f52' : '#775132';
         ctx.lineWidth = 1;
         ctx.stroke();
-        ctx.fillStyle = adjacent ? '#fff2d0' : '#4f3d2d';
-        ctx.fillText(text, x, y + .45);
+        ctx.fillStyle = adjacent ? '#fff2d0' : locked ? '#4f3d2d' : '#493822';
+        ctx.fillText(text, x, y + (showStacked ? -(statusSize + 3) / 2 : .45), width - padding);
+        if (showStacked) {
+          ctx.font = statusFont;
+          ctx.fillText(status, x, y + (fontSize + 3) / 2, width - padding);
+        }
+        if (locked) lockedLabels.push({left, top, width, height, marker, id:region.id});
       }
+      ctx.restore();
     }
 
     function drawClosedLabels(position, labels) {
@@ -426,7 +504,7 @@
       }
       const {scale} = position;
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-      ctx.fillStyle = '#258c91';
+      ctx.fillStyle = '#449da9';
       ctx.fillRect(0, 0, size.width, size.height);
       ctx.save();
       ctx.translate(position.x, position.y);
@@ -434,6 +512,7 @@
       ctx.imageSmoothingEnabled = true;
       terrain.paintWater?.(ctx, {x:-position.x / scale, y:-position.y / scale,
         w:size.width / scale, h:size.height / scale});
+      terrain.paintScenery?.(ctx);
       ctx.drawImage(terrain, left, top, worldWidth, worldHeight);
       const buildings = [...(state?.buildings || [])].sort((a, b) => a.y + a.h - b.y - b.h);
       drawGrid(scale, buildings);
@@ -442,7 +521,6 @@
       const closedLabels = [];
       drawPeople(buildings, scene);
       for (const item of buildings) {
-        if (placement?.exact && placement.valid && placement.buildingId === item.id) continue;
         const layer = buildingLayer(item);
         if (!layer) continue;
         scene.push(layer);
@@ -456,9 +534,9 @@
       drawLocked(scale);
       highlight(state?.pending, '#bc7f31', '#d9a65b36', scale);
       if (influence) {
-        if (!placement) highlight(influence.source, '#80dbb1', '#64ba9c16', scale);
+        if (!placement) drawInfluenceFrame(influence.source, influenceSourceColors, scale);
         for (const {site} of influence.affected) {
-          highlight(site, '#ffe193', '#ffde963c', scale, '#654821');
+          drawInfluenceFrame(site, influenceBenefitColors, scale);
         }
       }
       if (placement) {
@@ -482,6 +560,10 @@
       ctx.restore();
       drawRegionLabels(position);
       drawClosedLabels(position, closedLabels);
+      if (influence?.inspection) {
+        for (const {site} of influence.affected) drawInfluenceMarker(site, position);
+        drawInfluenceMarker(influence.source, position, true);
+      }
       canvas.dataset.mapZoom = camera.zoom.toFixed(3);
     }
 
@@ -553,7 +635,10 @@
       if (event.type === 'pointerup' && gesture && !gesture.pinch && !gesture.moved) {
         const point = local(event);
         if (Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 5) {
-          const hit = worldPoint(point, view());
+          // Labels on the shore still open the locked district they name.
+          const label = !placement && lockedLabels.find(({left, top, width, height, id}) =>
+            !unlocked(id) && point.x >= left && point.x <= left + width && point.y >= top && point.y <= top + height);
+          const hit = label ? {x:label.marker[0], y:label.marker[1]} : worldPoint(point, view());
           const x = Math.floor(hit.x);
           const y = Math.floor(hit.y);
           if (x >= 0 && y >= 0 && x < plan.width && y < plan.height) tap = {x, y};

@@ -10,6 +10,16 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
   canvas.width = spanX * tile;
   canvas.height = spanY * tile;
   canvas.worldInsets = insets;
+  if (plan.phoneDistricts) {
+    const scenery = songLakeScenery(plan);
+    canvas.cameraInsets = {left: 4, top: 5, right: 4, bottom: 5};
+    canvas.paintScenery = painter => {
+      painter.save();
+      painter.imageSmoothingEnabled = false;
+      painter.drawImage(scenery.image, scenery.x, scenery.y, scenery.width, scenery.height);
+      painter.restore();
+    };
+  }
   const ctx = canvas.getContext('2d', {alpha: deferWater});
   ctx.translate(-minX * tile, -minY * tile);
   const inside = (x, y, rect) => x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
@@ -62,6 +72,18 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
         painter.drawImage(songTextureImage, sx, sy, w, h, 0, 0, w, h);
       }
     }
+    if (plan.phoneDistricts && (name === 'water' || name === 'waterAlt')) {
+      const texture = painter.getImageData(0, 0, patch.width, patch.height);
+      const pixels = texture.data;
+      for (let index = 0; index < pixels.length; index += 4) {
+        const luma = pixels[index] * .2126 + pixels[index + 1] * .7152 + pixels[index + 2] * .0722;
+        const ripple = (luma - 126) * .58;
+        pixels[index] = 68 + ripple;
+        pixels[index + 1] = 157 + ripple;
+        pixels[index + 2] = 169 + ripple;
+      }
+      painter.putImageData(texture, 0, 0);
+    }
     const pattern = ctx.createPattern(patch, 'repeat');
     pattern.setTransform(new DOMMatrix().scale(scale));
     return pattern;
@@ -70,6 +92,9 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
   const mapPixels = [minX * tile, minY * tile, canvas.width, canvas.height];
   const aqua = makePattern('water', 1.72);
   const aquaGlints = makePattern('waterAlt', 1.39);
+  const wash = plan.phoneDistricts
+    ? ['#32798e2c', '#71c3c424', '#d8e9cd28', '#39798f1e']
+    : ['#02294837', '#0c577c13', '#78d7b92a', '#00465e22'];
   // Share the river's world-space patterns with the viewport so zooming out
   // reveals more of the same water instead of a solid letterbox color.
   canvas.paintWater = (painter, {x, y, w, h}) => {
@@ -78,15 +103,15 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
     const bounds = [x * tile, y * tile, w * tile, h * tile];
     painter.fillStyle = aqua;
     painter.fillRect(...bounds);
-    painter.globalAlpha = .29;
+    painter.globalAlpha = .24;
     painter.fillStyle = aquaGlints;
     painter.fillRect(...bounds);
     painter.globalAlpha = 1;
     const drift = painter.createLinearGradient(-80, 0, 1410, 1830);
-    drift.addColorStop(0, '#02294837');
-    drift.addColorStop(.32, '#0c577c13');
-    drift.addColorStop(.64, '#78d7b92a');
-    drift.addColorStop(1, '#00465e22');
+    drift.addColorStop(0, wash[0]);
+    drift.addColorStop(.32, wash[1]);
+    drift.addColorStop(.64, wash[2]);
+    drift.addColorStop(1, wash[3]);
     painter.fillStyle = drift;
     painter.fillRect(...bounds);
     painter.restore();
@@ -95,6 +120,7 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
     ctx.save();
     ctx.scale(tile, tile);
     canvas.paintWater(ctx, {x:minX, y:minY, w:spanX, h:spanY});
+    canvas.paintScenery?.(ctx);
     ctx.restore();
   }
 
@@ -235,6 +261,157 @@ function makeRiverTerrain(plan, {canvas = document.createElement('canvas'), acti
   plan.cityScene?.drawWorld(ctx, tile);
   plan.expansionPreview?.paintLocked(ctx, plan, tile, coasts, plan.expansionPreview.openThrough);
   return canvas;
+}
+
+const songLakeFrames = new WeakMap();
+
+// The foothills sit outside the playable plan in a low-resolution relief
+// layer. Panning draws this saved layer in world space, like the terrain itself.
+function songLakeScenery(plan) {
+  const cached = songLakeFrames.get(plan);
+  if (cached) return cached;
+  const x = -22, y = -17;
+  const width = plan.width + 44, height = plan.height + 34;
+  const resolution = 13;
+  const image = document.createElement('canvas');
+  image.width = width * resolution;
+  image.height = height * resolution;
+  const painter = image.getContext('2d');
+  const cols = image.width, rows = image.height;
+  const levels = new Float32Array(cols * rows);
+  const shores = new Float32Array(levels.length);
+  const range = painter.createImageData(cols, rows);
+  const earth = range.data;
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const seed = (px, py) => {
+    const value = Math.imul(px + 611, 374761393) ^ Math.imul(py + 1373, 668265263);
+    return (Math.imul(value ^ (value >>> 13), 1274126177) >>> 0) / 4294967296;
+  };
+  const westBank = wy => Math.min(-.36, -3.55 + Math.sin(wy * .23) * 1.45 + Math.cos(wy * .57) * .7);
+  const eastBank = wy => plan.width + Math.max(.46, 3.65 + Math.cos(wy * .25 + 1.6) * 1.5 + Math.sin(wy * .54) * .6);
+  const northBank = wx => Math.min(-.48, -2.75 + Math.sin(wx * .29 - .1) * 1.45 + Math.cos(wx * .54) * .84);
+  const southBank = wx => plan.height + Math.max(.52, 3.25 + Math.cos(wx * .26 - .8) * 1.72 + Math.sin(wx * .53) * .9);
+  const bankDepth = (wx, wy) => Math.max(westBank(wy) - wx, wx - eastBank(wy), northBank(wx) - wy, wy - southBank(wx));
+  const peaks = [
+    // Each summit has a world position, shoulder width and depth, and height.
+    [-4.5, -3, 4.2, 5.1, 3.9], [1, -4.9, 5.1, 5.1, 5.0], [8.3, -4.0, 5.2, 4.3, 3.5],
+    [15, -6.7, 6.2, 5.3, 5.2], [23.1, -5.5, 5.8, 5.2, 4.2], [28.8, -5.6, 4.8, 4.8, 4.7],
+    [36.5, -3.9, 5.7, 5.3, 5.3], [39.5, 1.5, 4.2, 5.2, 4.5],
+    [-5.6, 7.5, 4.6, 6.4, 4.1], [-4.4, 16.7, 4.5, 5.7, 3.4], [-5.8, 26.0, 4.6, 5.1, 4.5],
+    [-4.8, 36.1, 4.6, 5.8, 3.9], [-3.7, 48.6, 4.6, 6.1, 3.7], [-5.2, 55.8, 4.5, 5.4, 4.5],
+    [40.1, 10.8, 4.9, 6.1, 4.8], [40.4, 21.6, 4.9, 5.8, 3.9], [40.2, 32.5, 5.4, 6.5, 5.2],
+    [40.2, 43.3, 4.7, 5.7, 4.0], [39.6, 54.7, 4.8, 6.1, 4.7],
+    [1.4, 63.0, 6.1, 6.2, 5.4], [7.9, 65.2, 5.6, 5.2, 4.2], [15.4, 64.8, 5.8, 5.6, 4.4],
+    [23.6, 64.2, 6.5, 5.9, 5.0], [30.4, 62.6, 5.4, 5.0, 3.9], [35.9, 63.1, 6.3, 6.0, 5.8],
+  ];
+  for (let row = 0; row < rows; row++) {
+    const wy = y + (row + .5) / resolution;
+    const nearbyPeaks = peaks.filter(([, py, , h]) => Math.abs(wy - py) <= h);
+    for (let col = 0; col < cols; col++) {
+      const wx = x + (col + .5) / resolution;
+      const index = row * cols + col;
+      const grain = seed(Math.floor(col / 2), Math.floor(row / 2)) - .5;
+      const coast = bankDepth(wx, wy) + grain * .17;
+      shores[index] = coast;
+      if (coast <= 0) continue;
+      let summit = 0;
+      for (const [px, py, w, h, peak] of nearbyPeaks) {
+        const dx = (wx - px) / w;
+        const dy = (wy - py) / h;
+        if (Math.abs(dx) > 1) continue;
+        const facet = Math.max(Math.abs(dx + dy * .32), Math.abs(dy - dx * .22));
+        summit = Math.max(summit, (1 - facet) * peak - Math.abs(dx + dy) * .37);
+      }
+      const rock = Math.sin(wx * 4.1 + wy * 2.7) * .09 + Math.cos(wy * 6.3 - wx * 3.4) * .12;
+      levels[index] = .18 + clamp(coast * .48, 0, 1) * (summit + rock + grain * .22);
+    }
+  }
+  for (let row = 1; row < rows - 1; row++) {
+    for (let col = 1; col < cols - 1; col++) {
+      const index = row * cols + col;
+      const coast = shores[index];
+      if (coast < -.71) continue;
+      const pixel = index * 4;
+      if (coast < 0) {
+        earth[pixel] = 182;
+        earth[pixel + 1] = 207;
+        earth[pixel + 2] = 173;
+        earth[pixel + 3] = Math.round(112 * (1 + coast / .71));
+        continue;
+      }
+      const level = levels[index];
+      const slope = (levels[index + 1] - levels[index - 1]) * .74
+        + (levels[index + cols] - levels[index - cols]) * .66;
+      const texture = seed(col, row);
+      const dust = texture > .86 ? 5 : texture < .14 ? -5 : 0;
+      // Flat moss footings grade into coarse light slate on the broken ridges.
+      const stone = clamp(Math.floor(level * .66) / 2.5, 0, .9);
+      const ravine = clamp(Math.floor(slope * 30) * 3, -20, 25);
+      const beach = coast < .24 + texture * .08 ? 22 : 0;
+      const wx = x + col / resolution;
+      const wy = y + row / resolution;
+      const glade = (Math.sin(wx * 1.1 + wy * .8) + Math.cos(wx * .74 - wy * 1.2)) * 4;
+      earth[pixel] = 101 + stone * 42 + ravine + dust + glade + beach;
+      earth[pixel + 1] = 128 + stone * 22 + ravine + dust + glade + beach;
+      earth[pixel + 2] = 83 + stone * 39 + ravine + dust + glade + beach * .86;
+      earth[pixel + 3] = 255;
+    }
+  }
+  painter.putImageData(range, 0, 0);
+
+  function sceneryAtlas(source, filter) {
+    const atlas = document.createElement('canvas');
+    atlas.width = source.naturalWidth || source.width;
+    atlas.height = source.naturalHeight || source.height;
+    const pixels = atlas.getContext('2d');
+    pixels.filter = filter;
+    pixels.drawImage(source, 0, 0);
+    return atlas;
+  }
+  const foliageAtlas = sceneryAtlas(songSpriteImage, 'saturate(.90) brightness(1.13)');
+  const accentAtlas = plan.colorPlants && sceneryAtlas(plan.colorPlants.image, 'saturate(.68) brightness(1.12)');
+  const trees = ['maple', 'willowPair', 'willow', 'maple', 'rock', 'whitePlum', 'ginkgo'];
+  const understory = ['reeds', 'rock', 'meadow', 'meadow', 'iris', 'autumnReeds'];
+  const upland = ['rock', 'maple', 'rock', 'meadow', 'whitePlum'];
+  const plantings = [];
+  // Give the shoreline pockets of forest and exposed rock, with smaller reeds
+  // and brush at the waterline. Use stable seeds so panning never reshuffles them.
+  function populateBank(length, point, salt) {
+    for (let segment = 0; segment * 2.6 < length; segment++) {
+      const random = offset => seed(segment, salt + offset);
+      const along = segment * 2.6 + .65 + random(0) * 1.35;
+      const canopy = trees[Math.floor(random(1) * trees.length)];
+      const low = understory[Math.floor(random(2) * understory.length)];
+      plantings.push([canopy, ...point(along, .65 + random(3) * .95), 1.75 + random(4) * 1.05]);
+      plantings.push([low, ...point(along + .68 + random(5) * .9, .3 + random(6) * .45), .85 + random(7) * .9]);
+      if (random(8) > .32) {
+        const companion = random(9) > .57 ? 'rock' : 'maple';
+        plantings.push([companion, ...point(along - .62, 1.85 + random(10) * 1.12), 1.35 + random(11) * .9]);
+      }
+      if (random(12) > .45) {
+        const slopePlant = upland[Math.floor(random(13) * upland.length)];
+        plantings.push([slopePlant, ...point(along + (random(14) - .5) * 2.2, 3.3 + random(15) * 2.1), 1.5 + random(16) * 1.15, .8]);
+      }
+    }
+  }
+  populateBank(plan.width, (along, depth) => [along, northBank(along) - depth], 31);
+  populateBank(plan.width, (along, depth) => [along, southBank(along) + depth], 73);
+  populateBank(plan.height, (along, depth) => [westBank(along) - depth, along], 113);
+  populateBank(plan.height, (along, depth) => [eastBank(along) + depth, along], 151);
+  for (const [name, wx, wy, size, opacity = .93] of plantings.sort((a, b) => a[2] - b[2])) {
+    const accentRect = accentAtlas && plan.colorPlants.rects[name];
+    const [sx, sy, sw, sh] = accentRect ?? songSpriteRects[name] ?? songSpriteRects.meadow;
+    const atlas = accentRect ? accentAtlas : foliageAtlas;
+    const w = size * resolution;
+    const h = w * sh / sw;
+    painter.globalAlpha = opacity;
+    painter.drawImage(atlas, sx, sy, sw, sh, (wx - x) * resolution - w / 2,
+      (wy - y) * resolution - h * .88, w, h);
+  }
+
+  const scenery = {image, x, y, width, height};
+  songLakeFrames.set(plan, scenery);
+  return scenery;
 }
 
 const songGrayPlantAtlases = new WeakMap();

@@ -45,12 +45,13 @@ const mapPlan = {
   height: 58,
   phoneDistricts: true,
   markCrossings: true,
+  // Nameplate bounds include the shore margins and stay outside placement tiles.
   regions: [
-    { id: 0, name: '桂荫里', view: [11.5, 53.5], marker: [9.2, 54] },
-    { id: 1, name: '东渡埠', view: [23.5, 43.5], marker: [25.4, 44] },
-    { id: 2, name: '西桥市', view: [9, 30.5], marker: [6.2, 31] },
-    { id: 3, name: '烟柳湾', view: [27.5, 26.5], marker: [28.3, 29] },
-    { id: 4, name: '北郭坊', view: [17, 8], marker: [21.1, 15] },
+    { id: 0, name: '桂荫里', view: [11.5, 53.5], marker: [9.2, 54], label: {x:4.5, y:47.3, w:9, h:3.5} },
+    { id: 1, name: '东渡埠', view: [23.5, 43.5], marker: [25.4, 44], label: {x:23, y:48.1, w:11, h:3.5} },
+    { id: 2, name: '西桥市', view: [9, 30.5], marker: [6.2, 31], label: {x:2.5, y:37.12, w:12.2, h:4.15} },
+    { id: 3, name: '烟柳湾', view: [27.5, 26.5], marker: [28.3, 29], label: {x:17.3, y:34.1, w:9.4, h:3.6} },
+    { id: 4, name: '北郭坊', view: [17, 8], marker: [21.1, 15], label: {x:24.2, y:9.25, w:9.6, h:4.4} },
   ],
   plots: [
     { region: 0, x: 2, y: 51, w: 4, h: 2 },

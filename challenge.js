@@ -140,6 +140,7 @@
     const scene = new Image();
 
     const palettes = new Map();
+    const previews = new Map();
     const snowTops = [
       [[13, 198], [23, 175], [117, 175], [137, 166], [146, 174], [136, 178], [128, 195], [111, 204], [16, 211]],
       [[86, 153], [112, 126], [176, 125], [189, 130], [206, 150], [196, 153], [180, 139], [169, 155], [99, 160]],
@@ -340,16 +341,20 @@
       return canvas;
     }
 
-    function artwork(index) {
+    function artwork(index, remember = true) {
       if (palettes.has(index)) {
         const previous = palettes.get(index);
-        palettes.delete(index);
-        palettes.set(index, previous);
+        if (remember) {
+          palettes.delete(index);
+          palettes.set(index, previous);
+        }
         return previous;
       }
       const pair = { sky: paintSky(terms[index]), town: paintTown(terms[index]) };
-      palettes.set(index, pair);
-      if (palettes.size > 3) palettes.delete(palettes.keys().next().value);
+      if (remember) {
+        palettes.set(index, pair);
+        if (palettes.size > 3) palettes.delete(palettes.keys().next().value);
+      }
       return pair;
     }
 
@@ -925,14 +930,24 @@
       return bitmap;
     }
 
-    function paintTermMotif(ctx, index, seconds, opacity) {
+    function paintTermMotif(ctx, index, seconds, opacity, previewTop) {
       if (opacity < .015) return;
 
+      const motifs = termMotifs[index];
+      const cropped = previewTop === undefined ? null : motifs.filter(item =>
+        item.y < previewTop && ['wing', 'kite', 'kiteTail', 'leafFall', 'frostFall'].includes(item.motion));
+      const highest = cropped?.length ? Math.min(...cropped.map(item => item.y)) : 0;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      for (const item of termMotifs[index]) {
+      for (const item of motifs) {
         const time = seconds + item.offset;
         let { x, y } = item;
+        if (cropped?.includes(item)) {
+          // Keep distant kites, birds and falling leaves visible above the roofs
+          // in the tightly framed gallery while leaving anchored props in place.
+          y = previewTop + 5 + (y - highest) * .55;
+          x += x < WIDTH / 2 ? 43 : -43;
+        }
         let strength = item.strength;
         let horizontalScale = 1;
         let verticalScale = 1;
@@ -1314,15 +1329,16 @@
       }
       scene.addEventListener('load', () => {
         palettes.clear();
+        previews.clear();
         ready();
       }, { once: true });
       scene.src = url;
     }
 
-    function paint(ctx, from, to, position, t) {
+    function paint(ctx, from, to, position, t, previewTop) {
       const moving = from !== to;
       const [color, land, weather] = moving ? entrance[to].map(range => smooth(position, ...range)) : [0, 0, 0];
-      const a = artwork(from);
+      const a = artwork(from, previewTop === undefined);
       const b = moving ? artwork(to) : null;
 
       ctx.globalAlpha = 1;
@@ -1350,20 +1366,38 @@
       paintWater(ctx, weatherState, t);
       paintCue(ctx, terms[from].cue, t, 1 - weather);
       if (moving) paintCue(ctx, terms[to].cue, t, weather);
-      paintTermMotif(ctx, from, t, 1 - land);
+      paintTermMotif(ctx, from, t, 1 - land, previewTop);
       if (moving) {
         paintTermMotif(ctx, to, t, land);
         paintTermTransition(ctx, to, t, position);
       }
     }
 
-    return { WIDTH, HEIGHT, terms, load, paint, blockArt: term => tiles[Math.floor(term / 6)] || tiles[0],
+    function paintPreview(canvas, index) {
+      if (!terms[index]) return;
+      let preview = previews.get(index);
+      if (!preview) {
+        preview = layer(216, 112);
+        const brush = preview.getContext('2d', { alpha: false });
+        const scale = preview.width / WIDTH;
+        const top = HEIGHT - preview.height / scale;
+        brush.setTransform(scale, 0, 0, scale, 0, -top * scale);
+        paint(brush, index, index, 0, 2.2, top);
+        previews.set(index, preview);
+      }
+      canvas.width = preview.width;
+      canvas.height = preview.height;
+      canvas.getContext('2d').drawImage(preview, 0, 0);
+    }
+
+    return { WIDTH, HEIGHT, terms, load, paint, paintPreview, blockArt: term => tiles[Math.floor(term / 6)] || tiles[0],
       platform: Math.round(landscapeY(600)), verses: seasonalVerses.map(([line]) => line) };
   })();
   const STORAGE = 'song-town-challenge-v1';
   const GUIDE_STORAGE = 'song-town-challenge-guide-v1';
   const ATTEMPTS = 300; // Temporary playtest limit. Restore to 5 after testing.
-  const SEASON_MS = 60_000;
+  const SEASON_MS = 30_000;
+  const LEGACY_SEASON_MS = 60_000;
   const SEASON_BLEND_MS = 1500;
   const FALL_MS = 300;
   const SETTLE_MS = 180;
@@ -1389,6 +1423,21 @@
     return error <= .05 ? 'Perfect' : error <= .15 ? 'Great' : error <= .3 ? 'Good' : 'Steady';
   }
 
+  const seasonCards = [
+    { name: '春季', preview: 3 },
+    { name: '夏季', preview: 9 },
+    { name: '秋季', preview: 15 },
+    { name: '冬季', preview: 20 },
+  ];
+
+  function pickerCard(name, preview, action, index, selected) {
+    const pressed = action === 'term' ? ' aria-pressed="' + selected + '"' : '';
+    return '<button class="st-challenge-choice" type="button" data-challenge-action="' + action
+      + '" data-' + action + '-index="' + index + '" data-sfx="none"' + pressed + '>'
+      + '<canvas width="216" height="112" data-term-preview="' + preview + '" aria-hidden="true"></canvas>'
+      + '<span>' + name + '</span></button>';
+  }
+
   function html() {
     return [
       '<section class="st-challenge" aria-label="挑战模式">',
@@ -1396,7 +1445,7 @@
       '    <output class="st-challenge-term" aria-label="当前节气">立春</output>',
       '    <span class="st-challenge-count"><strong>0</strong> 层</span>',
       '    <button class="st-challenge-pause" type="button" data-challenge-action="pause" data-sfx="none">暂停</button>',
-      '    <button class="st-challenge-settings" type="button" data-challenge-action="settings" aria-label="设置">⚙</button>',
+      '    <button class="st-challenge-settings" type="button" data-challenge-action="settings" aria-label="设置"><span class="gear-icon" aria-hidden="true"></span></button>',
       '  </header>',
       '  <div class="st-challenge-stage">',
       '    <button type="button" class="st-challenge-field" data-challenge-action="drop" data-sfx="none" aria-label="落下木块">',
@@ -1408,13 +1457,16 @@
       '    <p class="st-challenge-guide" role="status" hidden>点击屏幕，方块落下</p>',
       '    <div class="st-challenge-modal">',
       '      <section class="st-challenge-card st-challenge-setup" aria-labelledby="st-challenge-title">',
-      '        <h2 id="st-challenge-title" class="st-challenge-best"><span>历史最高</span><strong><b data-challenge-stat="best">0</b><small>层</small></strong></h2>',
-      '        <div class="st-challenge-records"><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span></div>',
-      '        <label><span>开局节气</span><select aria-label="开局节气" data-sfx="none"></select></label>',
+      '        <h2 id="st-challenge-title">选择季节</h2>',
+      '        <div class="st-challenge-records"><span>历史最高 <b data-challenge-stat="best">0</b> 层</span><span>今日剩余 <b data-challenge-stat="remaining"></b> 次</span></div>',
+      '        <div class="st-challenge-choices" role="group" aria-labelledby="st-challenge-title"></div>',
       '        <p class="st-challenge-no-attempts" hidden>今日次数已用完</p>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="start" data-sfx="none">开始挑战</button>',
-      '        <button class="st-challenge-primary" type="button" data-challenge-action="resume" data-sfx="none" hidden>继续挑战</button>',
-      '        <button class="st-challenge-link" type="button" data-challenge-action="back" data-sfx="none">返回</button>',
+      '        <div class="st-challenge-picker-actions">',
+      '          <button class="st-challenge-link" type="button" data-challenge-action="back" data-sfx="none">返回</button>',
+      '          <button class="st-challenge-link" type="button" data-challenge-action="back-season" data-sfx="none" hidden>返回四季</button>',
+      '          <button class="st-challenge-primary" type="button" data-challenge-action="start" data-sfx="none" hidden>开始挑战</button>',
+      '          <button class="st-challenge-primary" type="button" data-challenge-action="resume" data-sfx="none" hidden>继续挑战</button>',
+      '        </div>',
       '      </section>',
       '      <section class="st-challenge-card st-challenge-break" aria-label="挑战暂停" hidden>',
       '        <h2>挑战暂停</h2>',
@@ -1472,10 +1524,14 @@
 
     // Older saves contain cut pieces. Keep their centers and score, and show
     // each restored block at full width using the current placement rule.
+    // Keep the active play clock for physics and weather motion. Convert
+    // only a legacy save's position within the solar-term cycle.
+    const seasonOffset = Number.isFinite(candidate.seasonOffset) ? candidate.seasonOffset
+      : candidate.elapsed * (SEASON_MS / LEGACY_SEASON_MS - 1);
     const run = {
       ...candidate,
+      seasonOffset,
       pieces: candidate.pieces.map(piece => ({ x: piece.x, width: 1, term: validTerm(piece.term, candidate.start) })),
-      blockTerm: validTerm(candidate.blockTerm, seasonAt(candidate.start, candidate.elapsed).to),
       swayTime: Number.isFinite(candidate.swayTime) ? candidate.swayTime : candidate.elapsed,
       swing: candidate.pendulum ? candidate.swing : legacySwingPhase(candidate.swing),
       pendulum: true,
@@ -1483,6 +1539,7 @@
         ? candidate.impact : null,
       stress: 0,
     };
+    run.blockTerm = validTerm(candidate.blockTerm, seasonAt(run.start, seasonElapsed(run)).to);
     for (let index = 0; index < run.pieces.length; index += 1) {
       run.stress += Math.abs(run.pieces[index].x - (run.pieces[index - 1] || FIRST_SUPPORT).x);
     }
@@ -1527,6 +1584,10 @@
 
   function settleDuration(landing) {
     return Math.abs(landing.offset) > .05 ? SHAKE_MS : SETTLE_MS;
+  }
+
+  function seasonElapsed(run) {
+    return Math.max(0, run.elapsed + run.seasonOffset);
   }
 
   function seasonAt(start, elapsed) {
@@ -1664,16 +1725,20 @@
     root.classList.add('st-challenge-root');
     root.innerHTML = html();
     const playSound = cue => window.SongTownSfx?.play(cue);
-    const canvas = root.querySelector('canvas');
-    const ctx = canvas.getContext('2d', { alpha: false });
     const field = root.querySelector('.st-challenge-field');
-    const selector = root.querySelector('select');
+    const canvas = field.querySelector('canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
     const modal = root.querySelector('.st-challenge-modal');
     const setup = root.querySelector('.st-challenge-setup');
     const pause = root.querySelector('.st-challenge-break');
     const result = root.querySelector('.st-challenge-result');
     const setupStart = setup.querySelector('[data-challenge-action="start"]');
     const resumeButton = setup.querySelector('[data-challenge-action="resume"]');
+    const setupBack = setup.querySelector('[data-challenge-action="back"]');
+    const seasonBack = setup.querySelector('[data-challenge-action="back-season"]');
+    const setupTitle = setup.querySelector('#st-challenge-title');
+    const gallery = setup.querySelector('.st-challenge-choices');
+    const hud = root.querySelector('.st-challenge-hud');
     const pauseButton = root.querySelector('[data-challenge-action="pause"]');
     const currentTerm = root.querySelector('.st-challenge-term');
     const currentHeight = root.querySelector('.st-challenge-count strong');
@@ -1689,7 +1754,10 @@
     let run = saved.run;
     let guidePending = !run && best === 0 && !Object.values(history).some(used => used > 0);
     try { if (localStorage.getItem(GUIDE_STORAGE) === 'seen') guidePending = false; } catch {}
-    let chosen = run?.start ?? 0;
+    let selectedSeason = null;
+    let chosen = null;
+    let renderedPickerSeason;
+    let previewReady = false;
     let screen = 'setup';
     let showing = false;
     let raf = 0;
@@ -1697,22 +1765,58 @@
     let lastPaint = -Infinity;
     let resultHeight = 0;
     let lastResult = null;
+    let renderedHudText;
+    let renderedHudSetup;
     let renderedTerm = -1;
     let renderedCount = -1;
     let renderedDropPose = null;
 
     const assets = window.songPrototypeAssets || {};
     seasonal.load(assets.seasonBackground || 'assets/solar-river-town.webp', () => {
+      previewReady = true;
+      paintPicker();
       if (showing) draw();
     });
 
-    terms.forEach((term, index) => {
-      const option = document.createElement('option');
-      option.value = String(index);
-      option.textContent = term.name;
-      selector.append(option);
-    });
-    selector.value = String(chosen);
+    function paintPicker() {
+      if (!previewReady || gallery.hidden || !showing || screen !== 'setup') return;
+      for (const preview of gallery.querySelectorAll('[data-term-preview]')) {
+        seasonal.paintPreview(preview, Number(preview.dataset.termPreview));
+      }
+    }
+
+    function updatePicker(attempts) {
+      const picking = !run && attempts > 0;
+      const pickingTerm = picking && selectedSeason !== null;
+      setupTitle.textContent = pickingTerm ? seasonCards[selectedSeason].name + '节气' : picking ? '选择季节' : '挑战模式';
+      gallery.hidden = !picking;
+      setupBack.hidden = pickingTerm;
+      seasonBack.hidden = !pickingTerm;
+      setupStart.hidden = !pickingTerm;
+      setupStart.disabled = chosen === null || !pickingTerm;
+      setupStart.textContent = chosen === null ? '开始挑战' : '以' + terms[chosen].name + '开始';
+      resumeButton.hidden = !run;
+      setup.querySelector('.st-challenge-no-attempts').hidden = Boolean(run) || attempts > 0;
+      if (!picking || screen !== 'setup') return;
+
+      if (renderedPickerSeason !== selectedSeason) {
+        renderedPickerSeason = selectedSeason;
+        const firstTerm = selectedSeason * 6;
+        gallery.innerHTML = (pickingTerm
+          ? terms.slice(firstTerm, firstTerm + 6).map(({name}, offset) => {
+            const index = firstTerm + offset;
+            return pickerCard(name, index, 'term', index, index === chosen);
+          })
+          : seasonCards.map(({name, preview}, index) => pickerCard(name, preview, 'season', index))
+        ).join('');
+        paintPicker();
+      }
+      if (pickingTerm) {
+        for (const card of gallery.querySelectorAll('[data-term-index]')) {
+          card.setAttribute('aria-pressed', String(Number(card.dataset.termIndex) === chosen));
+        }
+      }
+    }
 
     function remaining() {
       return Math.max(0, ATTEMPTS - (history[dayKey()] || 0));
@@ -1754,16 +1858,17 @@
       setup.hidden = screen !== 'setup';
       pause.hidden = screen !== 'pause';
       result.hidden = screen !== 'result';
-      setupStart.hidden = Boolean(run);
-      setupStart.disabled = remaining() <= 0;
-      resumeButton.hidden = !run;
-      setup.querySelector('label').hidden = Boolean(run);
-      setup.querySelector('.st-challenge-no-attempts').hidden = Boolean(run) || remaining() > 0;
+      const inSetup = screen === 'setup';
+      hud.classList.toggle('st-challenge-hud--setup', inSetup);
+      pauseButton.hidden = inSetup;
+      currentHeight.parentElement.hidden = inSetup;
+      const attempts = remaining();
+      updatePicker(attempts);
       pauseButton.disabled = !['pause', 'play'].includes(screen);
       pauseButton.textContent = screen === 'pause' ? '继续' : '暂停';
       field.disabled = screen !== 'play';
       record('best', best);
-      record('remaining', remaining());
+      record('remaining', attempts);
       record('height', run?.pieces.length || 0);
       record('result', resultHeight);
       updatePlayControls();
@@ -1800,8 +1905,9 @@
     function showFeedback(grade, contactY) {
       clearFeedback();
       feedback.style.top = `${Math.min(78, (contactY - 46) / HEIGHT * 100)}%`;
-      feedback.dataset.grade = grade === 'Perfect' ? 'perfect' : 'good';
-      feedback.textContent = grade;
+      const word = grade === 'Great' ? 'Good' : grade;
+      feedback.dataset.grade = word.toLowerCase();
+      feedback.textContent = word;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const animation = feedback.animate(reduced ? [{opacity:1},{opacity:1,offset:.7},{opacity:0}] : [
         {opacity:0,transform:'translate3d(-50%,4px,0)'},
@@ -1827,13 +1933,21 @@
       ctx.imageSmoothingEnabled = false;
       const game = visibleRun();
       const elapsed = game?.elapsed ?? 0;
-      const season = seasonAt(game?.start ?? chosen, elapsed);
+      const season = seasonAt(game?.start ?? run?.start ?? chosen ?? seasonCards[selectedSeason]?.preview ?? 0,
+        game ? seasonElapsed(game) : 0);
       seasonal.paint(ctx, season.from, season.to, season.fraction, elapsed / 1000);
       renderedDropPose = paintTower(ctx, game);
-      const shownTerm = season.fraction > 0 && season.fraction < .25 ? season.from : season.to;
+      const shownTerm = season.fraction < .25 ? season.from : season.to;
+      const inSetup = screen === 'setup';
+      const hudText = inSetup && chosen === null ? '节气挑战' : terms[shownTerm].name;
+      if (renderedHudText !== hudText || renderedHudSetup !== inSetup) {
+        renderedHudText = hudText;
+        renderedHudSetup = inSetup;
+        currentTerm.textContent = hudText;
+        currentTerm.setAttribute('aria-label', inSetup ? (chosen === null ? '挑战模式' : '开局节气') : '当前节气');
+      }
       if (renderedTerm !== shownTerm) {
         renderedTerm = shownTerm;
-        currentTerm.textContent = terms[shownTerm].name;
         ink.textContent = terms[shownTerm].name;
         verse.textContent = seasonal.verses[shownTerm];
         const color = shownTerm === 21 ? '#fff0cf' : ['#2d5243', '#2d5559', '#634a33', '#434c66'][Math.floor(shownTerm / 6)];
@@ -1880,7 +1994,7 @@
       run.phase = 'swing';
       run.phaseTime = 0;
       run.landing = null;
-      run.blockTerm = seasonAt(run.start, run.elapsed).to;
+      run.blockTerm = seasonAt(run.start, seasonElapsed(run)).to;
       persist();
       updatePlayControls();
     }
@@ -1930,9 +2044,9 @@
       raf = 0;
       if (!showing || screen !== 'play') return;
       if (lastTick !== null) {
-        const previousTerm = Math.floor(run.elapsed / SEASON_MS);
+        const previousTerm = Math.floor(seasonElapsed(run) / SEASON_MS);
         advance(Math.max(0, timestamp - lastTick));
-        if (screen === 'play' && Math.floor(run.elapsed / SEASON_MS) !== previousTerm) playSound('challenge-season');
+        if (screen === 'play' && Math.floor(seasonElapsed(run) / SEASON_MS) !== previousTerm) playSound('challenge-season');
       }
       if (screen !== 'play') return;
       lastTick = timestamp;
@@ -1950,11 +2064,11 @@
 
     function begin() {
       refreshProgress();
-      if (run || remaining() <= 0) return;
+      if (screen !== 'setup' || run || chosen === null || remaining() <= 0) return;
       const day = dayKey();
       history[day] = (history[day] || 0) + 1;
       run = {
-        start: chosen, elapsed: 0, swing: Math.random() < .5 ? 0 : Math.PI,
+        start: chosen, elapsed: 0, seasonOffset: 0, swing: Math.random() < .5 ? 0 : Math.PI,
         swayTime: 0, stress: 0, pendulum: true, impact: null,
         recordTarget: best,
         phase: 'swing', phaseTime: 0, pieces: [], landing: null, blockTerm: chosen,
@@ -2015,20 +2129,41 @@
       showing = true;
       resizeCanvas();
       screen = 'setup';
+      selectedSeason = null;
+      chosen = null;
       refreshProgress();
       updateControls();
       draw();
     }
 
-    selector.addEventListener('change', () => {
-      const next = Number(selector.value);
-      if (next === chosen) return;
-      chosen = next;
-      playSound('select-term');
-      draw();
-    });
     root.addEventListener('click', event => {
-      const action = event.target.closest('[data-challenge-action]')?.dataset.challengeAction;
+      const control = event.target.closest('[data-challenge-action]');
+      const action = control?.dataset.challengeAction;
+      if (screen === 'setup' && !run && remaining() > 0) {
+        if (action === 'season') {
+          selectedSeason = Number(control.dataset.seasonIndex);
+          chosen = null;
+          playSound('select-term');
+          updatePicker(remaining());
+          gallery.querySelector('button')?.focus({ preventScroll: true });
+          draw();
+        }
+        if (action === 'term') {
+          chosen = Number(control.dataset.termIndex);
+          playSound('select-term');
+          updatePicker(remaining());
+          draw();
+        }
+        if (action === 'back-season') {
+          const previousSeason = selectedSeason;
+          selectedSeason = null;
+          chosen = null;
+          playSound('menu-back');
+          updatePicker(remaining());
+          gallery.querySelector('[data-season-index="' + previousSeason + '"]')?.focus({ preventScroll: true });
+          draw();
+        }
+      }
       if (action === 'start') begin();
       if (action === 'drop') drop();
       if (action === 'resume') resumeGame();
@@ -2037,6 +2172,8 @@
       if (action === 'retire' && screen === 'pause') settleGame('challenge-finish');
       if (action === 'again') {
         screen = 'setup';
+        selectedSeason = null;
+        chosen = null;
         playSound('challenge-retry');
         updateControls();
         draw();

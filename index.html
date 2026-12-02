@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#3c5528">
+  <meta name="theme-color" content="#dfe7c4">
   <meta name="description" content="汴京坊市录，选地、搭建和经营一座宋代水城。">
   <title>汴京坊市录</title>
   <!-- GAME_STYLES -->
@@ -11,11 +11,15 @@
 <body>
   <main id="song-game">
     <section id="home-screen" class="screen home-screen" aria-label="汴京坊市录首页">
-      <h1 class="home-title"><span class="sr-only">汴京坊市录</span><img class="home-title-art" src="__HOME_TITLE_ASSET__" alt="" aria-hidden="true" draggable="false"></h1>
-      <button type="button" class="home-settings" id="home-settings" aria-label="设置">⚙</button>
-      <nav class="home-actions" aria-label="游戏模式">
+      <h1 class="home-title">
+        <span class="sr-only">汴京坊市录</span>
+        <img class="home-title-art" src="__HOME_TITLE_ASSET__" alt="" aria-hidden="true" draggable="false">
+        <img class="home-title-seal" src="__HOME_SEAL_ASSET__" alt="" title="幽居不用名" draggable="false">
+      </h1>
+      <nav class="home-actions" aria-label="游戏主菜单">
         <button type="button" class="game-button game-button--green" id="enter-city">开始营造</button>
         <button type="button" class="game-button game-button--green" id="enter-challenge">挑战模式</button>
+        <button type="button" class="game-button game-button--green" id="home-settings">游戏设置</button>
       </nav>
     </section>
     <section id="city-screen" class="screen city-screen" aria-label="城市营造" hidden>
@@ -24,34 +28,64 @@
           <div class="stat"><span class="stat-copy"><span><span class="stat-icon coin" aria-hidden="true"></span>资金</span><b id="city-cash">600</b></span></div>
           <button id="city-pop-details" class="stat stat-action" type="button" aria-label="查看人口明细" aria-describedby="city-pop" aria-haspopup="dialog"><span class="stat-copy"><span><span class="stat-icon person" aria-hidden="true"></span>总人口</span><b id="city-pop">0</b></span></button>
           <button id="city-income-details" class="stat stat-action" type="button" aria-label="查看收益明细" aria-describedby="city-income" aria-haspopup="dialog"><span class="stat-copy"><span><span class="stat-icon coins" aria-hidden="true"></span>收益 <small>／分钟</small></span><b id="city-income">+0</b></span></button>
-          <button id="city-settings" class="gear" type="button" aria-label="设置">⚙</button>
+          <button id="city-settings" class="gear" type="button" aria-label="设置"><span class="gear-icon" aria-hidden="true"></span></button>
         </div>
         <button id="city-local-pop-details" class="city-region-status" type="button" aria-haspopup="dialog">
           <span class="city-region-name">当前区域 <b id="city-view-region">桂荫里</b></span><span>本区人口 <b id="city-view-pop">0</b></span>
         </button>
       </div>
+      <div id="influence-map-view" class="influence-map-view" role="region" aria-label="受益建筑查看" hidden>
+        <div class="influence-map-copy">
+          <div class="influence-map-status"><strong id="influence-map-source"></strong><span id="influence-map-count" role="status"></span></div>
+          <div class="influence-map-legend">
+            <span class="influence-map-legend--source">辐射源</span>
+            <span class="influence-map-legend--benefit">受益建筑</span>
+          </div>
+        </div>
+        <button id="exit-influence-view" type="button" class="game-button game-button--green" data-sfx="close">退出查看</button>
+      </div>
       <div class="city-stage">
         <canvas id="city-map" aria-label="可双指缩放的城镇地图" tabindex="0"></canvas>
-        <button id="city-home" class="city-home" type="button" aria-label="返回首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+        <button id="city-home" class="city-home" type="button" aria-label="返回首页">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
+        </button>
         <div id="placement-bar" class="map-note" hidden>
-          <span id="placement-note" role="status"></span>
-          <button id="rotate-placement" type="button" class="text-button" data-sfx="switch" hidden>旋转 90°</button>
+          <span id="placement-note" role="status"><strong id="placement-label"></strong> <span class="placement-size"><span id="placement-dimensions" class="numeric"></span> 格</span></span>
           <button id="cancel-placement" type="button" class="text-button">取消</button>
         </div>
         <button type="button" id="resume-city-build" class="map-note map-note--pending" hidden>继续施工</button>
         <div id="city-toast" class="city-toast" role="status" hidden></div>
       </div>
       <nav class="city-nav" aria-label="城市操作">
-        <button type="button" class="game-button game-button--green" id="city-expand">扩地</button>
-        <button type="button" class="game-button game-button--green nav-primary" id="city-build">搭建</button>
-        <button type="button" class="game-button game-button--green" id="city-medals">成就</button>
+        <button type="button" class="game-button game-button--green" id="city-expand">
+          <svg class="city-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m3 12 9-5 9 5v3.5l-9 5-9-5z"/>
+            <path class="city-nav-icon-detail" d="m3 12 9 5 9-5m-9 5v3.5m-4.5-11 9 5m0-5-9 5"/>
+          </svg>
+          <span>扩地</span>
+        </button>
+        <button type="button" class="game-button game-button--green" id="city-build">
+          <svg class="city-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 12h12v8H6z"/>
+            <path d="M2.5 12.5C6.5 11 10 8 12 4c2 4 5.5 7 9.5 8.5z"/>
+            <path class="city-nav-icon-detail" d="M10 20v-5h4v5M4 20h16"/>
+          </svg>
+          <span>搭建</span>
+        </button>
+        <button type="button" class="game-button game-button--green" id="city-medals">
+          <svg class="city-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M7 4.5h12c1 0 2 1 2 2v1.9h-3v9.3a2.5 2.5 0 0 1-2.5 2.5H6a3 3 0 0 1-3-3v-1.1h4zm0 0V6a2.5 2.5 0 0 1 2.5 2.5"/>
+            <path class="city-nav-icon-detail" d="M6 20.2a2.5 2.5 0 0 0 2.5-2.5v-1.6H7m4-5h4m-4 3h4"/>
+          </svg>
+          <span>成就</span>
+        </button>
       </nav>
     </section>
     <section id="build-screen" class="screen build-screen" aria-label="建筑搭建" hidden>
       <header class="build-head">
         <button type="button" class="game-button" id="leave-build">返回</button>
         <h2 id="build-title">搭建</h2>
-        <button id="build-settings" class="gear" type="button" aria-label="设置">⚙</button>
+        <button id="build-settings" class="gear" type="button" aria-label="设置"><span class="gear-icon" aria-hidden="true"></span></button>
       </header>
       <div class="build-stats" aria-label="搭建进度">
         <span>已搭 <b id="build-progress">0/0</b></span>

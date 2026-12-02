@@ -4,11 +4,15 @@
 
 | 日期 | 版本 | 固定标签 | 试玩包与源码 |
 | --- | --- | --- | --- |
+| 2026-12-02 | 审核第二十六版 | `preview-v26-20261202` | [新版下载](https://github.com/pony096/song-town-prototype/releases/tag/preview-v26-20261202) · [更新说明](releases/preview-v26-20261202.md) |
+| 2026-12-02 归档 | 上传前的第十七版 | `baseline-before-v26-20261202` | [第十七版下载](https://github.com/pony096/song-town-prototype/releases/tag/preview-v17-20261130) · [归档标签](https://github.com/pony096/song-town-prototype/tree/baseline-before-v26-20261202) |
 | 2026-11-30 | 审核第十七版 | `preview-v17-20261130` | [新版下载](https://github.com/pony096/song-town-prototype/releases/tag/preview-v17-20261130) · [更新说明](releases/preview-v17-20261130.md) |
 | 2026-11-30 归档 | 本次上传前朋友的第十一版 | `baseline-before-v17-20261130` | [朋友版下载](https://github.com/pony096/song-town-prototype/releases/tag/baseline-before-v17-20261130) · [原提交](https://github.com/pony096/song-town-prototype/commit/d743d73ccc8c34844f1cbff38b719d24b977111b) |
 | 2026-11-30 | 第十一版试玩交接 | `preview-v11-20261130` | [版本下载](https://github.com/pony096/song-town-prototype/releases/tag/preview-v11-20261130) · [更新说明](releases/preview-v11-20261130.md) |
 | 2026-11-28 | 审核第十版 | `preview-v10-20261128` | [版本下载](https://github.com/pony096/song-town-prototype/releases/tag/preview-v10-20261128) · [更新说明](releases/preview-v10-20261128.md) |
 | 2026-11-28 归档 | 上传前 GitHub 原版 | `baseline-before-v10-20261128` | [原版下载](https://github.com/pony096/song-town-prototype/releases/tag/baseline-before-v10-20261128) · [原提交](https://github.com/pony096/song-town-prototype/commit/7f0f3bde65dee0b9f1258d5e0cf4fdfa0f3aa9e1) |
+
+第二十六版上传前的快照由 `baseline-before-v26-20261202` 和 `codex/archive-before-v26-20261202` 指向同一个第十七版提交。新版本另存于 `preview-v26-20261202` 及 `codex/release-v26-20261202`。
 
 上传前原版还保留在归档分支 `codex/archive-before-v10-20261128`；审核第十版保留在 `codex/release-v10-20261128`。
 第十一版上传前的仓库状态收录在 `baseline-before-v11-20261130` 及 `codex/archive-before-v11-20261130`，对应第十版提交。

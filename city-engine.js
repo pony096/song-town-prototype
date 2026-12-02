@@ -125,14 +125,9 @@
       return [type, artwork ? Object.freeze({ ...entry, pieces: cells.length }) : entry];
     })));
 
-    function canRotate(type) {
-      const entry = catalog[type];
-      return Boolean(entry && entry.kind !== 'bridge' && entry.w !== entry.h);
-    }
-
-    function footprint(type, rotation) {
+    function footprint(type) {
       const { w, h } = catalog[type];
-      return rotation === 90 ? { w: h, h: w } : { w, h };
+      return { w, h };
     }
 
     function moveFee(type) {
@@ -219,8 +214,12 @@
         state.savedAt = saved.savedAt ?? null;
         state.started = saved.started ?? Boolean(saved.savedAt);
         for (const site of [...state.buildings, ...(state.pending ? [state.pending] : [])]) {
-          if (!/^house[123]$/.test(site.type) && site.type !== 'produce' && !canRotate(site.type)) continue;
-          const {w, h} = footprint(site.type, site.rotation);
+          const entry = catalog[site.type];
+          const rectangular = entry.kind !== 'bridge' && entry.w !== entry.h;
+          if (!/^house[123]$/.test(site.type) && site.type !== 'produce' && !rectangular) continue;
+          // Old rotated sites keep their occupied cells until the player moves or upgrades them.
+          const {w, h} = rectangular && site.rotation === 90
+            ? {w: entry.h, h: entry.w} : footprint(site.type);
           if (site.w !== w || site.h !== h) { site.w = w; site.h = h; migratedFootprints = true; }
         }
         if (saved.footprintVersion !== FOOTPRINT_VERSION) migratedFootprints = true;
@@ -428,11 +427,9 @@
       const entry = catalog[type];
       if (!entry || entry.kind === 'bridge') return fail('请选择可摆放的建筑。');
       if (state.pending) return fail('请先结束当前施工。');
-      if (rotation !== 0 && (rotation !== 90 || !canRotate(type))) {
-        return fail('这种建筑不支持所选方向。');
-      }
+      if (rotation !== 0) return fail('建筑按固定朝向摆放。');
       const city = summary();
-      const site = placementSite(type, { x, y, ...footprint(type, rotation), rotation }, city.active);
+      const site = placementSite(type, { x, y, ...footprint(type) }, city.active);
       if (!site.ok) return site;
       if (city.regionPopulation[site.region] < entry.minPopulation) {
         return {...site, ...fail(`本区需达 ${entry.minPopulation} 人才能建造${entry.label}。`)};
@@ -443,38 +440,31 @@
       return { ...site, cost, free };
     }
 
-    function canMove(id, x, y, rotation) {
+    function canMove(id, x, y, rotation = 0) {
       if (state.pending) return fail('请先结束当前施工。');
       const building = state.buildings.find(site => site.id === Number(id));
       if (!building) return fail('请选择可移动的建筑。');
       const active = activeRegions();
       if (!active[building.region]) return fail('建筑所在城区失联，恢复连通后才能移动。');
-      const currentRotation = building.rotation ?? 0;
-      const nextRotation = rotation ?? currentRotation;
-      if (![0, 90].includes(nextRotation) || (nextRotation !== currentRotation && !canRotate(building.type))) {
-        return fail('这种建筑不支持所选方向。');
-      }
-      const size = nextRotation === currentRotation
-        ? { w: building.w, h: building.h } : footprint(building.type, nextRotation);
-      const site = placementSite(building.type, { x, y, ...size, rotation: nextRotation }, active, building.id);
+      if (rotation !== 0) return fail('建筑按固定朝向摆放。');
+      if (building.x === x && building.y === y) return fail('请选择新位置。');
+      const site = placementSite(building.type, { x, y, ...footprint(building.type) }, active, building.id);
       if (!site.ok) return site;
-      const moved = building.x !== x || building.y !== y || currentRotation !== nextRotation;
-      const fee = moved ? moveFee(building.type) : 0;
+      const fee = moveFee(building.type);
       if (!fundsFor(fee)) return {...site, ...fail(`资金不足，拆迁费需 ${fee} 钱。`), fee};
-      return { ...site, building, moved, fee, cost: fee };
+      return { ...site, building, fee, cost: fee };
     }
 
     function move(id, x, y, rotation) {
       const site = canMove(id, x, y, rotation);
       if (!site.ok) return site;
-      const { building, w, h, region, moved, fee } = site;
-      if (moved) {
-        charge(fee);
-        Object.assign(building, { x, y, w, h, region, rotation: site.rotation });
-        updateQualifications(summary().income);
-        save();
-      }
-      return { ok: true, building, moved, fee, cost: fee };
+      const { building, w, h, region, fee } = site;
+      charge(fee);
+      Object.assign(building, { x, y, w, h, region });
+      delete building.rotation;
+      updateQualifications(summary().income);
+      save();
+      return { ok: true, building, fee, cost: fee };
     }
 
     function begin(type, site, details) {
@@ -495,7 +485,7 @@
       const placement = canPlace(type, x, y, rotation);
       if (!placement.ok) return placement;
       const { w, h, region, cost, free } = placement;
-      return begin(type, { x, y, w, h, region, rotation },
+      return begin(type, { x, y, w, h, region },
         { kind: 'building', price: catalog[type].cost, paid: cost, free });
     }
 
@@ -557,11 +547,12 @@
         state.bridges[index] = bridge;
         return { bridge, invested: price };
       }
-      const { type, x, y, w, h, region, quality, rotation = 0 } = project;
+      const { type, x, y, w, h, region, quality } = project;
       const old = project.kind === 'upgrade' ? state.buildings.find(site => site.id === project.targetId) : null;
       const firstPayment = project.free ? 0 : project.price;
       const invested = (old ? old.invested ?? catalog[old.type].cost : 0) + firstPayment;
-      const building = { id: old?.id ?? state.nextId++, type, x, y, w, h, region, quality, invested, rotation };
+      const building = { id: old?.id ?? state.nextId++, type, x, y, w, h, region, quality, invested };
+      if (project.rotation === 90) building.rotation = 90;
       if (old) state.buildings[state.buildings.indexOf(old)] = building;
       else state.buildings.push(building);
       return { building, invested };
@@ -633,13 +624,12 @@
       if (!active[building.region]) return fail('城区恢复连通后才能升级。');
       const price = catalog[next].cost - catalog[building.type].cost;
       if (!fundsFor(price)) return fail(`升层需补差价 ${price} 钱。`);
-      const rotation = building.rotation ?? 0;
-      const {w, h} = footprint(next, rotation);
+      const {w, h} = footprint(next);
       const xs = w > building.w ? [building.x, building.x - (w - building.w)] : [building.x];
       const ys = h > building.h ? [building.y - (h - building.h), building.y] : [building.y];
       for (const y of ys) {
         for (const x of xs) {
-          const site = placementSite(next, {x, y, w, h, rotation}, active, building.id);
+          const site = placementSite(next, {x, y, w, h}, active, building.id);
           if (site.ok) return {...site, next, price, building};
         }
       }
@@ -649,8 +639,8 @@
     function startUpgrade(id) {
       const site = canUpgrade(id);
       if (!site.ok) return site;
-      const {next, price, building, x, y, w, h, region, rotation} = site;
-      return begin(next, {x, y, w, h, region, rotation},
+      const {next, price, building, x, y, w, h, region} = site;
+      return begin(next, {x, y, w, h, region},
         {kind:'upgrade', targetId:building.id, price, paid:price, free:false});
     }
 
@@ -693,7 +683,7 @@
     readSave();
     if (migratedEconomy || migratedFootprints) save();
     updateQualifications(summary().income);
-    return { state, catalog, summary, blueprintFor, qualityPreview, influencePreview, canRotate, footprint, canStartFree, canPlace, start, startBridge, bridgeMinAccuracy, buyRegion, drop, continueBuild,
+    return { state, catalog, summary, blueprintFor, qualityPreview, influencePreview, footprint, canStartFree, canPlace, start, startBridge, bridgeMinAccuracy, buyRegion, drop, continueBuild,
       abandon, remove, canUpgrade, startUpgrade, tick, reset, beginSession, canMove, move, moveFee, replaceBridge };
   }
 
